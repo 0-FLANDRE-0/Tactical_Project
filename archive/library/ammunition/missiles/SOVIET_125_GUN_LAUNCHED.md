@@ -1,6 +1,6 @@
 # 소련 125mm 포발사 대전차유도미사일 — 9M112·9M119 계열
 
-> **게임 설계 정본** · [탄약 원본 §6](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/ammo/README.md) 참고. 관통력 CE와 HP 피해는 독립 수치. **9M119M은 1992년 이후 후보**, 9M112M2·9M124는 1989년 선택/보급 미정, 기존 편성에 자동 포함하지 않음. 미사일 비행속도는 포탄 포구초속과 다름. 실행 코드 미구현.
+> **게임 설계 정본** · [탄약 원본 §6](https://github.com/0-FLANDRE-0/Tactical_Project/blob/82d75efe32e96ce44afb85ac149546129a1231cd/archive/ammo/README.md) 참고. 관통력 CE와 HP 피해는 독립 수치. **9M119M은 1992년 이후 후보**, 9M112M2·9M124는 1989년 선택/보급 미정, 기존 편성에 자동 포함하지 않음. 미사일 비행속도는 포탄 포구초속과 다름. 실행 코드 미구현.
 
 **125mm 포발사 ATGM — 게임 관통력 (CE)**
 
