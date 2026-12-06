@@ -32,7 +32,7 @@
 - [공중·지상 센서 신호와 레이더 수색·탐지·추적](air/RADAR_SEARCH_TRACKING.md) — CS/IR/RCS, 관측자별 환경 보정, 수색과 정밀추적 및 사격통제 분리.
 - [방향별 IR 신호 및 IR 시커 락온](air/IR_SIGNATURE_LOCKON.md) — 기체별 기본 IR, 노출면 가중, 실효 IR, 시커별 최소 요구 IR.
 - [항공 플레어·IRCM·IRCCM·ECCM 공통 규칙](air/COUNTERMEASURES_FLARE_IRCCM_ECCM.md) — 플레어와 램프형 IRCM 독립 판정, 포화형 J/S, 최대 기만확률 98%, 미사일별 감쇄율, 광학 채널 별도. 출력 적용률·IRCCM 단계 경계 미정, 실행 코드 미구현.
-- [Mi-24 ASO-2V 플레어·Lipa](air/MI24_FLARE_LIPA.md) — D형과 V/P형의 적재·장착 차이, 일반/긴급 살포, 공통 IRCM 규칙.
+- [Mi-24 ASO-2V 플레어·Lipa](air/MI24_FLARE_LIPA.md) — D형 Lipa 선택 장착, V/P형 기본 장착 및 적재 차이, 일반/긴급 살포, 공통 IRCM 규칙.
 - [AH-64A 플레어·AN/ALQ-144](air/AH64A_FLARE_ALQ144.md) — 플레어 적재, 일반/긴급 살포, 공통 IRCM 규칙.
 - [A-10A 플레어·채프](air/A10A_FLARE_CHAFF.md) — 예방/표준/긴급 살포, 시간효율 및 장비 세부 규칙.
 - [자주대공포 **발당 명중률 잠정 시험안**](air/AA_GUN_HIT_PROBABILITY.md) — **게파르트 500m~4km 제안 범위**, M163 근거리 안정성·거리/오차 민감도(정량 미정); 사격·탐지·점사 확률 구분, 코드 미구현
