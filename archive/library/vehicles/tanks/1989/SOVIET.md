@@ -1,6 +1,6 @@
 # 소련 본편 전차 — TACTICAL 1989 정본
 
-> **게임 설계 정본.** 원본 [`archive/tanks/README.md`](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/tanks/README.md)의 §5와 §9-C 참고. 확정·잠정·미정 구분은 본문에 표시한다. 시스템 공통 방호 규칙은 [기존 전차 원본 §1](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/tanks/README.md) 참조.
+> **게임 설계 정본.** 원본 [`archive/tanks/README.md`](https://github.com/0-FLANDRE-0/Tactical_Project/blob/82d75efe32e96ce44afb85ac149546129a1231cd/archive/tanks/README.md)의 §5와 §9-C 참고. 확정·잠정·미정 구분은 본문에 표시한다. 시스템 공통 방호 규칙은 [기존 전차 원본 §1](https://github.com/0-FLANDRE-0/Tactical_Project/blob/82d75efe32e96ce44afb85ac149546129a1231cd/archive/tanks/README.md) 참조.
 
 ## 5. 소련군 전차
 
@@ -9,7 +9,7 @@ T-80U, T-80BV, T-80B, T-72B, T-64BV, T-64B, T-72A, T-64A.
 - T-80U: 소수 **최정예 선봉/특별 증강 전력**이라는 가상 전시 편성.
 - T-72B 및 T-72A: 소련 본토에서 오는 **후속 지원/증원 전차** 구상. 평시 GSFG 배치 이력과 혼동하지 않음.
 - 나머지 T-80/T-64 계열은 독일 주둔군의 기존 전력 기반 구상.
-- T-80BV 및 T-64BV는 Kontakt-1, T-80U(1985)는 Kontakt-5 장착형이며 피복률은 아래 표를 따른다. T-64BV 포탑 측면 피복률은 50%다. 소련 125mm 전차 14형식의 기본 대표탄과 각 전차별 적재 프리셋·구획 발수는 [탄약 기준표](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/ammo/README.md) §7·11 참조.
+- T-80BV 및 T-64BV는 Kontakt-1, T-80U(1985)는 Kontakt-5 장착형이며 피복률은 아래 표를 따른다. T-64BV 포탑 측면 피복률은 50%다. 소련 125mm 전차 14형식의 기본 대표탄과 각 전차별 적재 프리셋·구획 발수는 [탄약 기준표](https://github.com/0-FLANDRE-0/Tactical_Project/blob/82d75efe32e96ce44afb85ac149546129a1231cd/archive/ammo/README.md) §7·11 참조.
 
 ### T-64 계열 — 게임 방호력
 
@@ -111,7 +111,7 @@ T-80U, T-80BV, T-80B, T-72B, T-64BV, T-64B, T-72A, T-64A.
 - **차체/포탑 후면:** Kontakt-5 **미장착으로 ERA 피복률 0% 확정**. 기본 방호력은 **차체 후면 40(40), 포탑 후면 70(70)**로 구분한다.
 - Kontakt-5는 Kontakt-1보다 KE·CE 모두에 큰 추가 방호 효과가 있도록 설정. 현실의 확정 실측값이 아니라 게임상의 대표 방호 수치.
 - 소련 본토 증원군/최정예 선봉대의 **소수 T-80U**라는 기존 전시 가정 유지.
-- T-80U(1985/1989)의 기본 주력탄과 즉응·예비 구획별 프리셋은 [탄약 기준표](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/ammo/README.md) §7·11에 확정돼 있다. 차량 포인트와 각도별 상세 관통 판정은 미정이고 **ERA 소모는 §1-A 통합 규칙 확정**이다.
+- T-80U(1985/1989)의 기본 주력탄과 즉응·예비 구획별 프리셋은 [탄약 기준표](https://github.com/0-FLANDRE-0/Tactical_Project/blob/82d75efe32e96ce44afb85ac149546129a1231cd/archive/ammo/README.md) §7·11에 확정돼 있다. 차량 포인트와 각도별 상세 관통 판정은 미정이고 **ERA 소모는 §1-A 통합 규칙 확정**이다.
 
 ### T-72A/B 및 T-80U 후기형 — 기본 방호력
 
@@ -156,7 +156,7 @@ T-72B의 기본장갑 개량은 T-72A와 구분하고, 장갑 구조 특성은 �
 - T-72B는 A형 대비 대폭 강화된 포탑 및 차체 기본장갑을 갖추며, **1985형은 Kontakt-1, 1989형은 Kontakt-5를 각각 기본 장착**하는 게임 사양으로 확정.
 - T-80U (1989)는 1985형보다 **차체·포탑 전면 기본장갑이 강화된** 게임용 후기형. **1989년형 포탑 강화 정도나 피복률 상승은 역사적 실측 확정값이 아님**.
 - 서방 기본 날탄과의 KE 관통 관계는 **2,000m/0° 게임 설계 기준**이다. 명중·도탄 세부 확률은 별도 검토하며 **ERA 피복/빈 지점 통합 소모는 §1-A 확정**이다.
-- T-72A/B 및 T-80U 후기형 방호력·ERA 초기 피복률·기본탄·3종 프리셋의 발수는 확정([탄약 기준표](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/ammo/README.md) §11). 포인트·가용대수는 미정이며 **Kontakt 피복/빈 지점 통합 피복률 소모는 §1-A 확정**이다.
+- T-72A/B 및 T-80U 후기형 방호력·ERA 초기 피복률·기본탄·3종 프리셋의 발수는 확정([탄약 기준표](https://github.com/0-FLANDRE-0/Tactical_Project/blob/82d75efe32e96ce44afb85ac149546129a1231cd/archive/ammo/README.md) §11). 포인트·가용대수는 미정이며 **Kontakt 피복/빈 지점 통합 피복률 소모는 §1-A 확정**이다.
 
 ---
 
