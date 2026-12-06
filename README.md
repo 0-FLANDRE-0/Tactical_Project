@@ -1,5 +1,11 @@
 # TACTICAL v0.4 WIP23 — T-80U(1989) 정지 사격·3BM42·6초 자동장전
 
+> **프로젝트 목적 / Project purpose:** TACTICAL은 1989년 냉전 대체역사를 배경으로 하는 개인용 RTS/전술 게임 개발·테스트 프로젝트다. 현재 상업용 게임 출시가 목표가 아니라 개인 학습, 게임 시스템 실험 및 프로토타입 검증이 목적이다. WARNO, Wargame: Red Dragon, Armored Brigade II, Combat Mission 등의 게임에서 장르적 영감을 받으며, 실제 군사 작전·무기 공학·실전 훈련을 위한 도구가 아니다. 확률 기반 명중, 차량 HP, 7구역 장갑 등은 추상화된 게임 규칙이며 실제 장비 성능을 보증하지 않는다.
+>
+> TACTICAL is a personal, experimental real-time tactical strategy video game project for learning, prototyping and gameplay testing, not currently intended for commercial release. Its alternate-history setting and equipment data serve fictional gameplay; it is not intended for real-world military operations, weapons engineering or operational training.
+>
+> 개발자 및 AI 코딩 도구 공통 작업 지침: [AGENTS.md](AGENTS.md). 현행 게임 설계 정본: [archive/library/CANONICAL_RULES.md](archive/library/CANONICAL_RULES.md).
+
 WIP23은 기존 `T80U_1989`의 WIP21 방호와 WIP22 관측을 유지하면서 2A46M-1·3BM42, 공통 조준/비행/피해 경로와 6.00초 자동장전을 연결한다. `T-80U 정지 교전시험`에서 전차장/포수 자체 관측→확보→실제 포탑 정렬→조준→발사선 확인→포구 발사→착탄→자동장전을 고정 0.05초 틱으로 실행한다. T-80U의 차체와 방위는 고정되고 TacticalAI는 생성하지 않는다.
 
 - 권장 다운로드: [실행 HTML ZIP](https://raw.githubusercontent.com/0-FLANDRE-0/Tactical_Project/refs/heads/main/Tactical_v0.4_WIP23.zip). 압축을 풀면 `Tactical_v0.4_WIP23.html` 한 파일이 나온다.
