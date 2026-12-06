@@ -1,6 +1,6 @@
 # APFSDS 구경별 관통 피해·과관통 공통 곡선 및 105mm APDS 예외
 
-> **4단계 이관본.** 확정 규칙과 당시 시험값/미정 조건을 구분하고, 5단계 정본 전환 전까지 기존 원본문서가 우선한다. 이관으로 게임 코드의 구현 범위가 늘어나지는 않음.
+> **게임 설계 정본.** 확정 규칙, 시험값, 미정 조건 및 실제 구현 범위를 구분한다.
 
 **최신 사용자 지정 설계 근거:** [탄약 원본 — 2026-11-19 최종 공통 곡선](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/ammo/README.md). [탄종별 관통력·기본 HP](../../ammunition/README.md)는 별도이고, 이 문서는 **배율 곡선 규칙**만 소유할 후보이다. 기관포는 [별도 정책](AUTOCANNON_DAMAGE.md), HEAT/HEP/HE-FRAG는 이 곡선을 상속하지 않는다.
 
