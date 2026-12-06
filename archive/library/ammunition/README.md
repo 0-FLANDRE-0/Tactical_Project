@@ -16,6 +16,8 @@
 
 ## 1989 기관포·기관총 탄약
 
+- [A-10A GAU-8/A 30mm 탄약](autocannon/GAU8_A_30MM.md) · [고정 혼합급탄](../presets/1989/GAU8_A_COMBAT_MIX.md).
+
 - [서독 게파르트 **35mm KDA DM21 HEI / DM13A1 SAPHEI-T / DM23 APDS-T**](autocannon/GEPARD_35MM.md) — 6거리×3각도 KE 관통력 이미지 수치, DM21 지상·공중 별도 CE 피해곡선, DM13A1 신관·외부 폭발, DM23 과관통. [차량 정본](../vehicles/1989/air_defense/GEPARD.md) · [탄띠 프리셋](../presets/1989/GEPARD_BELTS.md).
 - [소련 초기형 2S6 **30mm 2A38 AP-T 83HP / HEF-T 129HP / HEF-I 152HP**](autocannon/TUNGUSKA_30MM_2A38.md) — 워썬더 0° KE/CE 6거리 자료, **5,000RPM·1,936발·HEF-I→HEF-T→HEF-I→AP-T**; [퉁구스카 차량](../vehicles/1989/air_defense/2S6_TUNGUSKA.md) · [탄띠](../presets/1989/TUNGUSKA_2A38_BELT.md).
 - [미국 M163 M168 20mm **AP-I 38HP + HEI-T 68HP / 쉴카 AZP-23 23mm API-T 55HP + HEFI-T 108HP**](autocannon/M163_SHILKA_AA_20_23MM.md) — 각 탄종 제공 이미지/워썬더 거리별 KE/CE, **3 HE:1 AP 단일 고정 탄띠**. [M163](../vehicles/1989/air_defense/M163_VADS.md) · [쉴카](../vehicles/1989/air_defense/ZSU23_4_SHILKA.md) · [탄띠](../presets/1989/AA_FIXED_BELTS_M163_SHILKA.md).
@@ -47,6 +49,8 @@
 | 소련 Mi-24 탑재 | [Hind ATGM](missiles/MI24_ATGM.md) | 6종 제원, 희귀 도입 설정 구분 |
 
 - [AIM-9L Sidewinder](missiles/AIM_9L_SIDEWINDER.md) — A-10A 자체 방어용 무장 정본.
+
+- [AGM-65B/D Maverick](missiles/AGM_65B_D_MAVERICK.md) · [AGM-65G Maverick](missiles/AGM_65G_MAVERICK.md) — A-10A 미사일별 게임 설계 정본.
 
 ## 1989 적재·전투 규칙
 
