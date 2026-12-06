@@ -1,6 +1,6 @@
 # TACTICAL 차량 제원 라이브러리 — 정식 카탈로그
 
-> **2026-11-19 5단계 정본 전환 완료.** 사용자 확정·잠정·미정 구분을 보존한 **현행 차량 스펙 진입점**. 과거 원본과 런타임 코드는 수정 없이 보존하며, [정본 책임 규칙](../CANONICAL_RULES.md)을 적용한다.
+> **현행 차량 스펙 카탈로그.** 확정·잠정·미정 상태를 구분하며 [정본 책임 규칙](../CANONICAL_RULES.md)을 따른다. 설계와 실행 코드 구현은 별개다.
 
 ## 1989년 본편 전차
 
@@ -19,9 +19,9 @@
 
 ## 1989 장갑차·정찰
 
-| 종류 | 개별 이관 문서 |
+| 종류 | 개별 정본 |
 |---|---|
-| 미국 IFV/CFV | [M2·M2A1·M2A2 Bradley](1989/ifv/BRADLEY.md) · [TOW 미사일 정본 후보](../ammunition/missiles/TOW_FAMILY.md) |
+| 미국 IFV/CFV | [M2·M2A1·M2A2 Bradley](1989/ifv/BRADLEY.md) · [TOW 미사일 정본](../ammunition/missiles/TOW_FAMILY.md) |
 | 서독 IFV | [Marder 1A2/1A3](1989/ifv/MARDER_1A2_1A3.md) · [MILAN](../ammunition/missiles/MILAN_1_2.md) |
 | 소련 IFV | [BMP-1·1P·2](1989/ifv/BMP_1_1P_2.md) · [BMP 탑재 ATGM](../ammunition/missiles/BMP_ATGM.md) |
 | APC 기본형 | [M113A2/A3·BTR-70/80](1989/apc/APC_BASE_AND_MACHINEGUNS.md) |
