@@ -1,6 +1,6 @@
 # 서독 본편 전차 — TACTICAL 1989 정본
 
-> **게임 설계 정본.** 원본 [`archive/tanks/README.md`](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/tanks/README.md)의 §4와 §9-B 참고. 확정·잠정·미정 구분은 본문에 표시한다. 시스템 공통 방호 규칙은 [기존 전차 원본 §1](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/tanks/README.md) 참조.
+> **게임 설계 정본.** 원본 [`archive/tanks/README.md`](https://github.com/0-FLANDRE-0/Tactical_Project/blob/82d75efe32e96ce44afb85ac149546129a1231cd/archive/tanks/README.md)의 §4와 §9-B 참고. 확정·잠정·미정 구분은 본문에 표시한다. 시스템 공통 방호 규칙은 [기존 전차 원본 §1](https://github.com/0-FLANDRE-0/Tactical_Project/blob/82d75efe32e96ce44afb85ac149546129a1231cd/archive/tanks/README.md) 참조.
 
 ## 4. 서독 전차
 
@@ -20,7 +20,7 @@
 - **2A4 C-Type 차체 전면은 320(540)**.
 - **2A4 C-Type 포탑 전면은 445(680)이다**. 설계 의도는 **M1A1과 동급 또는 약간 낮은 수준의 게임상 전투 성능**이며, 실제 차량의 공인 장갑 수치나 전차 전체 성능의 자동 우열 판정은 아니다. M1A1 포탑 전면 기준값은 430(720).
 - 차체 측면 방호력이 낮은 것은 의도된 취약점이므로 임의 보정하지 않음.
-- **M48A2GA2:** 기본 방호력 215(215)/70(70)/35(35)/210(210)/120(120)/50(50). 105mm L7 계열 주포. **기본탄 DM13/DM12/DM512(105mm), 총 46발(즉응 20·준즉응 4·예비 22), 3종 프리셋 확정**([탄약 기준표](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/ammo/README.md) §11).
+- **M48A2GA2:** 기본 방호력 215(215)/70(70)/35(35)/210(210)/120(120)/50(50). 105mm L7 계열 주포. **기본탄 DM13/DM12/DM512(105mm), 총 46발(즉응 20·준즉응 4·예비 22), 3종 프리셋 확정**([탄약 기준표](https://github.com/0-FLANDRE-0/Tactical_Project/blob/82d75efe32e96ce44afb85ac149546129a1231cd/archive/ammo/README.md) §11).
 
 ### Leopard 2 KVT (1989) / D-Technologie — 시제 전차 게임 방호력 확정
 
@@ -41,7 +41,7 @@
 - **D-Tech 피복률 확정:** 차체 전면 75%, 차체 측면 35%, 포탑 전면 80%, 포탑 측면 40%, 후면 0%. 위 표의 추가 방호력을 해당 면적·내구도 조건에서만 적용한다.
 - **피복률과 내구도 완전 분리:** D-Tech의 기존 피복률은 고정. 부위별 HP **차체 전면 1,100/측면 600, 포탑 전면 1,350/측면 750**, 감쇄율 **APFSDS/APDS 52%, HEAT/ATGM 40%, HEP/HESH 85%, HE 85%**, 최소 잔존 추가 방호력 **40%**를 [비폭발성 증가장갑 정본](../../../systems/armor/NON_EXPLOSIVE_ADDON_ARMOR.md)에 따라 적용한다. **폭발성 탄종은 비관통이어도 기폭 시 장갑 HP 손상**, 빈 지점은 감쇄율 적용 후 피복 지점 손실의 50%. 빈 지점 APFSDS/APDS는 손실 0. 미기폭 판정·수리는 미정.
 - **Kontakt ERA와 구분:** ERA는 소비성 피복률(%), D-Tech는 고정 피복률 + 별도 내구도. 기본 KE/CE 수치에는 이미 장갑의 원래 형상·경사에 대한 실효 방호를 반영했다고 간주하여, 수직 경사를 중복 적용하지 않음.
-- **무장 및 탄약 확정:** 120mm L/44, 기본탄 **DM33A1 APFSDS + DM12A1 HEAT-MP**. KVT는 **Leopard 2A4 C-Type과 기본·대기갑·화력지원 3종 적재 프리셋을 동일하게 공유**하며 모두 총 42발(즉응 15·예비 27, 준즉응 없음)이다. 기본은 즉응 AP/HEAT 7/8·예비 13/14, 대기갑은 9/6·17/10, 화력지원은 5/10·8/19. **DM43은 희귀 선택 후보이며 기본 편성에 없음.** 세부 원본은 [탄약 기준표](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/ammo/README.md) §11.
+- **무장 및 탄약 확정:** 120mm L/44, 기본탄 **DM33A1 APFSDS + DM12A1 HEAT-MP**. KVT는 **Leopard 2A4 C-Type과 기본·대기갑·화력지원 3종 적재 프리셋을 동일하게 공유**하며 모두 총 42발(즉응 15·예비 27, 준즉응 없음)이다. 기본은 즉응 AP/HEAT 7/8·예비 13/14, 대기갑은 9/6·17/10, 화력지원은 5/10·8/19. **DM43은 희귀 선택 후보이며 기본 편성에 없음.** 세부 원본은 [탄약 기준표](https://github.com/0-FLANDRE-0/Tactical_Project/blob/82d75efe32e96ce44afb85ac149546129a1231cd/archive/ammo/README.md) §11.
 - **시제차량 특성:** 1989년에 극소수의 KVT를 NATO 병력에 배치하는 것은 게임의 전시 긴급실전투입 가정. 실제 공개 자료로 내부 D형 교체, 상세 방호력 실측치, 정상 배치대수 등을 확정하지 않음.
 
 ---
