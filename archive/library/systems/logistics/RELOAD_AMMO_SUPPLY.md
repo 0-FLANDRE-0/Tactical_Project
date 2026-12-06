@@ -1,6 +1,6 @@
 # 전차 탄약 장전·구획 이동·보급·비용·편성 원칙
 
-> **장전·보급 게임 설계 정본.** 참고 원문: [원본 ammo §12~13](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/ammo/README.md). 1989년 적재량은 [별도 표](../../presets/1989/README.md)를 따른다. 공통 설계와 M1A2(1998) 시험 구현은 구분한다.
+> **장전·보급 게임 설계 정본.** 참고 원문: [원본 ammo §12~13](https://github.com/0-FLANDRE-0/Tactical_Project/blob/82d75efe32e96ce44afb85ac149546129a1231cd/archive/ammo/README.md). 1989년 적재량은 [별도 표](../../presets/1989/README.md)를 따른다. 공통 설계와 M1A2(1998) 시험 구현은 구분한다.
 
 ## 장전·탄약고 간 이동
 
