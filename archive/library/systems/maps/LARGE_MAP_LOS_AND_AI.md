@@ -1,6 +1,6 @@
 # 전장 크기·경로탐색·LOS·분대 AI 성능
 
-> **4단계 원문 이관본.** [원본](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/performance/LARGE_MAP_PATHFINDING_LOS_AND_SQUAD_AI_2026-11-08.md)의 수치·당시 확정/잠정/제안·미정 표기 보존. **4×4km 현재 기본 지도, 8×8km 지원 기틀/실제 지도 미제작, 더 큰 지도 후보 및 최적화 제안 구분. 과거 브랜치 구현 상태를 현재 main 사실로 승격하지 않음.** 원본 문서와 게임 코드에 변경 없음. 최종 정본 전환은 5단계 이후.
+> **게임 설계 정본.** 참고 원문: [지도·경로탐색·LOS·분대 AI](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/performance/LARGE_MAP_PATHFINDING_LOS_AND_SQUAD_AI_2026-11-08.md). 4×4km 기본 지도, 8×8km 지원 기틀과 실제 지도 미제작 상태, 더 큰 지도 후보와 최적화 제안을 구분한다. 현재 코드 구현 여부는 별도 검증 대상이다.
 
 # TACTICAL — 대형 단일 전장, 실체 있는 포병, 경로탐색·LOS 성능, 보병 분대 AI (2026-11-08)
 
