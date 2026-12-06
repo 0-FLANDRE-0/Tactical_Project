@@ -7,6 +7,8 @@
 - [BDD·D-Tech 비폭발성 증가장갑 독립 HP](armor/NON_EXPLOSIVE_ADDON_ARMOR.md)
 - [2A8 모듈러 증가장갑(하한 42.5%)](armor/LEOPARD_2A8_MODULAR_ARMOR.md)
 - [Anti-ERA 탄종·ERA별 감쇄 및 다층 ERA 최외곽만 적용](armor/ANTI_ERA.md)
+- [T-14M 증가장갑·Malakhit 피격 계층](armor/T14M_MALAKHIT_ERA.md)
+- [TUSK I/II ARAT](armor/ARAT_TUSK_I_II.md)
 - [Trophy HV 좌우 독립 APS](aps/TROPHY_HV.md)
 - [T-90M Arena-M APS — 포탑 추종 4구획×3발·총 12발·140ms·차탄 0.25초·45~1,000m/s](aps/ARENA_M_T90M.md)
 - [T-14M Afghanit APS — 포탑 전방 ±60°·좌우 5발·90ms·차탄 0.2초·50~1,700m/s·KE 관통력 최대 38% 감쇄](aps/AFGHANIT_T14M.md)
