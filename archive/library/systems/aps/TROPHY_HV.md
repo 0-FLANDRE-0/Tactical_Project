@@ -1,8 +1,8 @@
 # Trophy HV — Leopard 2A8 독립 좌우 능동방호체계(APS)
 
-> **4단계 시스템 이관본 · 확정값/미정 구분 보존.** 원본 파일은 그대로 두며, 5단계 전체 검증 전까지 원본이 정식 정본. 아래는 **TACTICAL용 게임 방호 모델**이지 실차 공식 제원·구현 완료 보고가 아님.
+> **게임 방호 설계 정본.** 확정·미정 상태를 구분하며 실제 장비의 공식 실측값이나 실행 코드 구현을 뜻하지 않는다.
 
-**원본:** [Leopard 2A8 §10-C](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/tanks/README.md) · [전차 이관본](../../vehicles/tanks/modern/LEOPARD_2A8.md).
+**원본:** [Leopard 2A8 §10-C](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/tanks/README.md) · [전차 정본](../../vehicles/tanks/modern/LEOPARD_2A8.md).
 
 ### 10-C. Trophy HV 능동방호체계(APS)
 
