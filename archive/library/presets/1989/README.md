@@ -1,9 +1,10 @@
 # 1989 본편 전차 32종 × 3 = 96개 탄약 프리셋
 
-> **1989 본편 탄약 적재 정본.** 32개 차량별 기본·대기갑·화력지원 프리셋. 적재량이 같은 형식은 동일 구획별 구성을 공유한다. 참고 원문: [전차 원본](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/tanks/README.md) · [탄약 원본 §11](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/ammo/README.md).
+> **1989 본편 탄약 적재 정본.** 32개 차량별 기본·대기갑·화력지원 프리셋. 적재량이 같은 형식은 동일 구획별 구성을 공유한다. 참고 원문: [전차 원본](https://github.com/0-FLANDRE-0/Tactical_Project/blob/archive-cleanup-stage2-baseline-2026-11-21/archive/tanks/README.md) · [탄약 원본 §11](https://github.com/0-FLANDRE-0/Tactical_Project/blob/archive-cleanup-stage2-baseline-2026-11-21/archive/ammo/README.md).
 
 - **정형 데이터:** [`TANK_LOADOUTS_96.json`](TANK_LOADOUTS_96.json). **현행 정본은 이 JSON과 본 문서**, `archive/ammo/README.md`는 참고 원문.
 - **자주대공포 별도 탄띠(96개 전차 프리셋에 포함하지 않음):** [M163·ZSU-23-4 HE×3+AP×1 단일 고정 탄띠](AA_FIXED_BELTS_M163_SHILKA.md), [게파르트 전용 탄띠/DM23 별도](GEPARD_BELTS.md). M163 총 2,100발(즉응 1,031·준즉응 1,069), **쉴카 2,000발 전량 즉응(포 4문×500발)**.
+- [A-10A GAU-8/A 혼합급탄](GAU8_A_COMBAT_MIX.md) — 항공기 별도 정본.
 - **2S6 퉁구스카 기관포 별도 고정 탄띠:** [HEF-I→HEF-T→HEF-I→AP-T](TUNGUSKA_2A38_BELT.md) — 총 **1,936발**, HEF-I 968/HEF-T 484/AP-T 484, [30mm 탄약 정본](../../ammunition/autocannon/TUNGUSKA_30MM_2A38.md).
 - **수량 표기:** 소련/NVA = AP/HEAT/HE/ATGM, NATO = AP/HEAT/HEP. 준즉응탄이 없는 곳은 —로 표시. 차량별 프리셋을 개별 행으로 표시.
 
