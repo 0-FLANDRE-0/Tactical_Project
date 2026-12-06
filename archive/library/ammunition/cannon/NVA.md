@@ -1,6 +1,6 @@
 # 동독 NVA 100/125mm 탄약
 
-> **게임 설계 정본.** 참고 원문: [탄약 원본](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/ammo/README.md). 확정·잠정·미정 및 역사 참고를 구분한다.
+> **게임 설계 정본.** 참고 원문: [탄약 원본](https://github.com/0-FLANDRE-0/Tactical_Project/blob/82d75efe32e96ce44afb85ac149546129a1231cd/archive/ammo/README.md). 확정·잠정·미정 및 역사 참고를 구분한다.
 
 ## 8. 동독 NVA 탄약 및 역사적 전투탄수
 
