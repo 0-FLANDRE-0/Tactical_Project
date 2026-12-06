@@ -7,7 +7,7 @@
 > 기록일: 2026-11-13
 > 출처·지위: **사용자가 다른 AI 채팅에서 작성한 대체역사 세계관 설정을 대화에서 전달한 원안** 및 이번 대화에서 추가로 밝힌 소련 T-72 후속 증원 설정. **TACTICAL 프로젝트의 최종 확정 군사 편제·역사적 실측 장비 보유량·실제 게임 구현 데이터는 아님.**
 > 보존 원칙: 입력된 수치와 원안의 확정/추정/미설정 구분을 유지하고, 오류가 의심되어도 수치를 임의 수정하거나 빈칸을 추정으로 채우지 않는다.
-> 기존 전차/IFV 설계 스펙 기준은 [전차 제원표](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/tanks/README.md), [주독미육군 IFV](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/vehicles/USAREUR_IFV_CFV_ROSTER_PLAN_2026-11-12.md), [BMP 제원표](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/vehicles/SOVIET_BMP_1_1P_2_SPEC_2026-11-13.md)를 우선한다. 이 문서는 **총량·전역 설정·부대 명단**에 대한 백업이다.
+> 기존 전차/IFV 설계 스펙 기준은 [전차 제원표](https://github.com/0-FLANDRE-0/Tactical_Project/blob/82d75efe32e96ce44afb85ac149546129a1231cd/archive/tanks/README.md), [주독미육군 IFV](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/vehicles/USAREUR_IFV_CFV_ROSTER_PLAN_2026-11-12.md), [BMP 제원표](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/vehicles/SOVIET_BMP_1_1P_2_SPEC_2026-11-13.md)를 우선한다. 이 문서는 **총량·전역 설정·부대 명단**에 대한 백업이다.
 
 ## 1. 세계관·개전 기준
 
