@@ -2,7 +2,7 @@
 
 > **게임 방호 설계 정본.** 확정·미정 상태를 구분하며 실제 장비의 공식 실측값이나 실행 코드 구현을 뜻하지 않는다.
 
-**기준 원본:** [전차 아카이브 §1/§1-A](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/tanks/README.md) · [1989년 상부장갑 32종](../../vehicles/tanks/1989/UPPER_ARMOR.md).
+**기준 원본:** [전차 아카이브 §1/§1-A](https://github.com/0-FLANDRE-0/Tactical_Project/blob/82d75efe32e96ce44afb85ac149546129a1231cd/archive/tanks/README.md) · [1989년 상부장갑 32종](../../vehicles/tanks/1989/UPPER_ARMOR.md).
 
 ## 1. 공통 방호력 판정 기준
 
