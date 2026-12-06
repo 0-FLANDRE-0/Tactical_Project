@@ -1,6 +1,6 @@
 # 상부장갑 32종·ERA 지붕 피복 — TACTICAL 1989 정본
 
-> **게임 설계 정본.** 원본 [`archive/tanks/README.md`](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/tanks/README.md)의 §2 참고. 확정·잠정·미정 구분은 본문에 표시한다. 시스템 공통 방호 규칙은 [기존 전차 원본 §1](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/tanks/README.md) 참조.
+> **게임 설계 정본.** 원본 [`archive/tanks/README.md`](https://github.com/0-FLANDRE-0/Tactical_Project/blob/82d75efe32e96ce44afb85ac149546129a1231cd/archive/tanks/README.md)의 §2 참고. 확정·잠정·미정 구분은 본문에 표시한다. 시스템 공통 방호 규칙은 [기존 전차 원본 §1](https://github.com/0-FLANDRE-0/Tactical_Project/blob/82d75efe32e96ce44afb85ac149546129a1231cd/archive/tanks/README.md) 참조.
 
 ## 2. 상부장갑 — 32종 값 및 ERA 지붕 피복률
 
