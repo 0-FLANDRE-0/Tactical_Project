@@ -8,7 +8,7 @@
 ## 램프형 IRCM 장비
 
 - 실제 기만확률은 환경 보정 실효 IR과 장비의 교란 출력 비교 후 결정한다.
-- 아파치는 AN/ALQ-144, Mi-24V/P는 Lipa, Mi-24D는 Lipa 없음. [공통 기만](../systems/air/COUNTERMEASURES_FLARE_IRCCM_ECCM.md).
+- 아파치는 AN/ALQ-144, Mi-24V/P는 Lipa 기본 장착, Mi-24D는 Lipa 선택 장착(기본 미장착). [공통 기만](../systems/air/COUNTERMEASURES_FLARE_IRCCM_ECCM.md).
 
 ## 항공기 방향별 기본 IR
 
@@ -19,7 +19,7 @@
 | **AH-64A** | **20** | **38.5** | **38.5** | **62** |
 | **A-10A** | **16** | **48** | **48** | **82** |
 
-- 채택된 기본 방향 IR이며, **최종 실효 IR은 관측방향 가중 및 환경 보정 후** 산정. **Mi-24D는 V/P 대비 전면·측면 +5, 후면 +3**. 좌우 기본 IR은 동일. Mi-24D Lipa 미장착 / V·P 장착 유지.
+- 채택된 기본 방향 IR이며, **최종 실효 IR은 관측방향 가중 및 환경 보정 후** 산정. **Mi-24D는 V/P 대비 전면·측면 +5, 후면 +3**. 좌우 기본 IR은 동일. Mi-24D Lipa 선택 장착(기본 미장착) / V·P 기본 장착.
 - [공통 IR](../systems/air/IR_SIGNATURE_LOCKON.md) · [아파치](../vehicles/1989/air/AH64A.md) · [하인드](../vehicles/1989/air/MI24_D_V_P.md) · [A-10A](../vehicles/1989/air/A10A.md).
 
 ## AIM-9L IRCCM
