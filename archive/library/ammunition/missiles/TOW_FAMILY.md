@@ -1,6 +1,6 @@
 # TOW 대전차미사일 계열 — BGM-71A/B/C/D/E/F
 
-> **TOW 계열 게임 설계 정본.** 참고 원문: [Bradley 미사일 표](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/vehicles/USAREUR_IFV_CFV_ROSTER_PLAN_2026-11-12.md) · [TOW 2A·2B 추가 기록](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/ammo/README.md). 확정·후보·미정 상태를 구분한다.
+> **TOW 계열 게임 설계 정본.** 참고 원문: [Bradley 미사일 표](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/vehicles/USAREUR_IFV_CFV_ROSTER_PLAN_2026-11-12.md) · [TOW 2A·2B 추가 기록](https://github.com/0-FLANDRE-0/Tactical_Project/blob/82d75efe32e96ce44afb85ac149546129a1231cd/archive/ammo/README.md). 확정·후보·미정 상태를 구분한다.
 >
 > **중요:** TOW 2A는 1989년 후보(CE 880/760/440, **588 HP**)이고 탠덤에 의한 추가 ERA CE 방호력 감쇄 수치 **미정**. TOW 2B는 **1990년 이후**의 **상부 CE 240/기본 피해 535 HP**, 비행속도·사거리·상부 기폭 세부값 **미정**. 2B의 상부 전용 CE240은 0°/30°/60° 3각도 값이 아님.
 
