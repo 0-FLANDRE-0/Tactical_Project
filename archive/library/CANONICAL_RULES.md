@@ -32,6 +32,7 @@
 | 1989 32×3 적재 프리셋 | [96개 정형 JSON](presets/1989/TANK_LOADOUTS_96.json) 및 [읽기용 표](presets/1989/README.md) | 원본 54개 공유 템플릿은 [보존본](presets/1989/SOURCE_TEMPLATES_54.md) |
 | 7구역/ERA·추가장갑·Anti-ERA·APS **계산 규칙** | [방호·APS](systems/README.md) | 각종 장갑 **작동 규칙**의 정본. 차량별 장갑 숫자는 해당 차량 항목 우선 |
 | 관통·피해·과관통·신관·기관포·모듈·잔해 | [전투 시스템](systems/combat/README.md) | 해당 시스템 계산식과 사용자 확정/미정 상태의 정본 |
+| 승무원·모듈·탄약고·누적 확률·모듈 회복 | [범용 피격 반응](systems/combat/MODULE_CREW_AMMO_INCIDENTS.md) | 2026-12-07 합의 방향 및 미정 수치·WIP 시험 범위 구분. 보급 자원·비용은 보급 정본과 연계 |
 | 장전·보급·탄약 가격/편성 정책 | [보급 시스템](systems/logistics/RELOAD_AMMO_SUPPLY.md) | 원본 96개 적재량과 WIP 시험 보급 값 혼동 금지 |
 | 보병·세계관 초안 | [보병](units/README.md) / [세계관](world/README.md) | 세계관 OOB와 잠정 무기는 최종 공식 현실 수치로 승격하지 않음 |
 | 과거 WIP/폐기 설계/이전 프리셋 | [이력 자료실](history/README.md) | 현재 수치의 정본이 **아닌** 당시 기록 |
