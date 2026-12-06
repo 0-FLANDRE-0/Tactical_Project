@@ -1,6 +1,6 @@
 # Leopard 2A8 — 현대 전차
 
-> **현대 전차 Leopard 2A8 게임 설계 정본.** [원본 전차 아카이브](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/tanks/README.md) 참고. 차량 HP 1,450, 7구역 기본/모듈러 증가장갑, 5부위 독립 HP, Trophy HV 좌우 독립. 적재량과 상세 APS 판정 미정. 실행 코드 미구현, 1989년 프리셋과 별도.
+> **현대 전차 Leopard 2A8 게임 설계 정본.** [원본 전차 아카이브](https://github.com/0-FLANDRE-0/Tactical_Project/blob/82d75efe32e96ce44afb85ac149546129a1231cd/archive/tanks/README.md) 참고. 차량 HP 1,450, 7구역 기본/모듈러 증가장갑, 5부위 독립 HP, Trophy HV 좌우 독립. 적재량과 상세 APS 판정 미정. 실행 코드 미구현, 1989년 프리셋과 별도.
 
 ## 10. 현대 전차 별도 확장 — Leopard 2A8
 
@@ -12,7 +12,7 @@
 
 - **전차:** Leopard 2A8
 - **차량 최대 HP: 1,450** (모듈러 증가장갑의 각 부위별 HP 및 Trophy 요격탄 재고와 별도)
-- **주포:** 120mm Rheinmetall **L55A1**. 현대 탄약 **DM73은 L55A1 전용 제원**으로 이미 [탄약 기준표](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/ammo/README.md)의 현대 독일 120mm APFSDS 절에 기록. **2A8의 정식 적재량·탄종 혼합 프리셋은 아직 정하지 않음.**
+- **주포:** 120mm Rheinmetall **L55A1**. 현대 탄약 **DM73은 L55A1 전용 제원**으로 이미 [탄약 기준표](https://github.com/0-FLANDRE-0/Tactical_Project/blob/82d75efe32e96ce44afb85ac149546129a1231cd/archive/ammo/README.md)의 현대 독일 120mm APFSDS 절에 기록. **2A8의 정식 적재량·탄종 혼합 프리셋은 아직 정하지 않음.**
 - **장갑 명칭:** **모듈러 증가장갑** (프로젝트 내 설명형 명칭; 실물 공식 장갑 패키지 고유명사라고 단정하지 않음).
 - **7구역 순서:** 차체 전면 / 차체 측면 / 차체 후면 / 포탑 전면 / 포탑 측면 / 포탑 후면 / 통합 상부.
 
@@ -63,5 +63,5 @@
 ### 10-D. 운용 상태
 
 - 현대 전차 확장용 별도 프로필이며, 1989 본편 KVT와 후속 M1A2는 개별 정본을 따른다.
-- **현대 날탄:** DM53/DM53A1/DM63/DM63A1의 L44·L55 프로필과 DM73 L55A1 프로필은 [탄약 문서](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/ammo/README.md) 및 [현대 120mm 탄약 정본](../../../ammunition/modern/APFSDS_120MM.md) 참조. **2A8의 확정 지급탄 구성·장탄수·적재 프리셋은 미정**이며 자동 장착하지 않는다.
+- **현대 날탄:** DM53/DM53A1/DM63/DM63A1의 L44·L55 프로필과 DM73 L55A1 프로필은 [탄약 문서](https://github.com/0-FLANDRE-0/Tactical_Project/blob/82d75efe32e96ce44afb85ac149546129a1231cd/archive/ammo/README.md) 및 [현대 120mm 탄약 정본](../../../ammunition/modern/APFSDS_120MM.md) 참조. **2A8의 확정 지급탄 구성·장탄수·적재 프리셋은 미정**이며 자동 장착하지 않는다.
 - **게임 코드 미구현:** 2A8 차량 데이터, 모듈러 증가장갑 독립 HP, Trophy HV 독립 좌우 발사기 로직.
