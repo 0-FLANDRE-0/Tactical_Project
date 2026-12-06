@@ -2,7 +2,7 @@
 
 > **게임 설계 정본.** 확정 규칙, 시험값, 미정 조건 및 실제 구현 범위를 구분한다.
 
-**참고 원문:** [탄약 원본 최종 공통 곡선](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/ammo/README.md). [탄종별 관통력·기본 HP](../../ammunition/README.md)는 별도이고, 이 문서는 **배율 곡선 규칙**만 담당한다. 기관포는 [별도 정책](AUTOCANNON_DAMAGE.md), HEAT/HEP/HE-FRAG는 이 곡선을 상속하지 않는다.
+**참고 원문:** [탄약 원본 최종 공통 곡선](https://github.com/0-FLANDRE-0/Tactical_Project/blob/82d75efe32e96ce44afb85ac149546129a1231cd/archive/ammo/README.md). [탄종별 관통력·기본 HP](../../ammunition/README.md)는 별도이고, 이 문서는 **배율 곡선 규칙**만 담당한다. 기관포는 [별도 정책](AUTOCANNON_DAMAGE.md), HEAT/HEP/HE-FRAG는 이 곡선을 상속하지 않는다.
 
 ### APFSDS 구경별 치명 관통·과관통 배율 공통화와 105mm APDS 예외 — 2026-11-19
 
