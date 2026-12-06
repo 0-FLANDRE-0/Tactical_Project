@@ -2,7 +2,7 @@
 
 > **게임 방호 설계 정본.** 확정·미정 상태를 구분하며 실제 장비의 공식 실측값이나 실행 코드 구현을 뜻하지 않는다.
 
-**원본:** [현대 날탄 Anti-ERA](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/ammo/README.md) · [TOW 2A](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/ammo/README.md) · [TOW 미사일 라이브러리](../../ammunition/missiles/TOW_FAMILY.md). 아래 표에서 `DM53~DM83/M829A2/A3/A4`는 **ERA 추가 KE**, `TOW 2A`는 **ERA 추가 CE**에 대한 효과. **기본장갑과 ERA 피복률 소모량은 이 감쇄율로 줄이지 않는다.** 미국탄 M829A1=0%, M829A2/A3/A4의 K5/Relikt/Malakhit 9개 조합 및 독일 DM53~DM73의 확정값·상대 보너스는 기존 정본 유지. **DM83(KE2020Neo):** 기준 K5/Relikt/Malakhit **52.5%/25%/13.5%**, K5 비기폭 **36%**. **L/55A1 실제 운용값은 감쇄 ×1.08 → 56.7%/27%/14.58%, 비기폭 ×1.06 → 38.16%**. 비기폭 성공 시 K5 +10 KE·피복 −4.5%p, 정상 기폭 시 해당 감쇄율·피복 −15%p를 적용한다.
+**원본:** [현대 날탄 Anti-ERA](https://github.com/0-FLANDRE-0/Tactical_Project/blob/82d75efe32e96ce44afb85ac149546129a1231cd/archive/ammo/README.md) · [TOW 2A](https://github.com/0-FLANDRE-0/Tactical_Project/blob/82d75efe32e96ce44afb85ac149546129a1231cd/archive/ammo/README.md) · [TOW 미사일 라이브러리](../../ammunition/missiles/TOW_FAMILY.md). 아래 표에서 `DM53~DM83/M829A2/A3/A4`는 **ERA 추가 KE**, `TOW 2A`는 **ERA 추가 CE**에 대한 효과. **기본장갑과 ERA 피복률 소모량은 이 감쇄율로 줄이지 않는다.** 미국탄 M829A1=0%, M829A2/A3/A4의 K5/Relikt/Malakhit 9개 조합 및 독일 DM53~DM73의 확정값·상대 보너스는 기존 정본 유지. **DM83(KE2020Neo):** 기준 K5/Relikt/Malakhit **52.5%/25%/13.5%**, K5 비기폭 **36%**. **L/55A1 실제 운용값은 감쇄 ×1.08 → 56.7%/27%/14.58%, 비기폭 ×1.06 → 38.16%**. 비기폭 성공 시 K5 +10 KE·피복 −4.5%p, 정상 기폭 시 해당 감쇄율·피복 −15%p를 적용한다.
 
 ### 현대 APFSDS Anti-ERA 대응 등급 — DM53~DM83 및 L/55 계열 보너스
 
