@@ -1,6 +1,6 @@
 # 미국 본편 전차 — TACTICAL 1989 정본
 
-> **게임 설계 정본.** 원본 [`archive/tanks/README.md`](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/tanks/README.md)의 §3와 §9-A 참고. 확정·잠정·미정 구분은 본문에 표시한다. 시스템 공통 방호 규칙은 [기존 전차 원본 §1](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/tanks/README.md) 참조.
+> **게임 설계 정본.** 원본 [`archive/tanks/README.md`](https://github.com/0-FLANDRE-0/Tactical_Project/blob/82d75efe32e96ce44afb85ac149546129a1231cd/archive/tanks/README.md)의 §3와 §9-A 참고. 확정·잠정·미정 구분은 본문에 표시한다. 시스템 공통 방호 규칙은 [기존 전차 원본 §1](https://github.com/0-FLANDRE-0/Tactical_Project/blob/82d75efe32e96ce44afb85ac149546129a1231cd/archive/tanks/README.md) 참조.
 
 ## 3. 미군 전차
 
@@ -19,7 +19,7 @@
 - M1A1 → M1A1 HA: 포탑을 중심으로 전반적인 게임상 방호력 강화.
 - IPM1 및 M1A1 차체 전면 방호력은 **285(500)**으로 확정한다.
 - **Abrams 포탑 후면 공통값:** M1, IPM1, M1A1, M1A1 HA 모두 **55(55)**이다. 후속 M1A2 (1992/1998)도 **55(55)**를 사용한다.
-- **M60A3 TTS:** 6구역 기본 방호력 235(235)/70(70)/40(40)/245(245)/130(130)/55(55). 105mm M68 계열 주포와 TTS 사통장치. **기본탄 M735/M456A2/M393A2, 총 63발(즉응 13·준즉응 21·예비 29), 3종 프리셋 확정**([탄약 기준표](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/ammo/README.md) §11).
+- **M60A3 TTS:** 6구역 기본 방호력 235(235)/70(70)/40(40)/245(245)/130(130)/55(55). 105mm M68 계열 주포와 TTS 사통장치. **기본탄 M735/M456A2/M393A2, 총 63발(즉응 13·준즉응 21·예비 29), 3종 프리셋 확정**([탄약 기준표](https://github.com/0-FLANDRE-0/Tactical_Project/blob/82d75efe32e96ce44afb85ac149546129a1231cd/archive/ammo/README.md) §11).
 
 ---
 
