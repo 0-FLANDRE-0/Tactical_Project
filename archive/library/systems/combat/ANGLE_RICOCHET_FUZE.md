@@ -10,7 +10,7 @@
 
 > **기록 상태:** 합의된 **게임 전투 판정 설계 방향을 아카이브에 저장**. WIP12는 M829A2의 60~90°와 도탄, WIP19 브랜치는 M829A1/M830의 이번 시험용 거리·각도·도탄을 구현했다. **전체 탄약표 연결과 HEAT 신관 실패는 여전히 미구현**이며 WIP19 M830은 비관통/도탄/장갑차 범위 폭발 피해 0의 직접 관통 시험만 사용한다. 도탄각은 **워썬더 구 위키의 게임 수치**를 참고한 TACTICAL 기준으로, 실제 물리 시험치가 아니다.
 >
-> **참조:** [전차 KE(CE) 7구역](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/tanks/README.md) · [2km 탄약표](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/ammo/README.md) · [KE 탄약 29종 영거리 3각도](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/ammo/NEAR_ZERO_10M_KE_PENETRATION_2026-11-08.md) · [기존 2단계 명중 설계](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/combat/TWO_STAGE_HIT_AND_360_ARMOR_RESOLUTION_DESIGN_2026-11-07.md) · [관통·차량 피해 설계](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/combat/PENETRATION_DAMAGE_AND_VEHICLE_HP_CONCEPT_2026-11-07.md)
+> **참조:** [전차 KE(CE) 7구역](https://github.com/0-FLANDRE-0/Tactical_Project/blob/82d75efe32e96ce44afb85ac149546129a1231cd/archive/tanks/README.md) · [2km 탄약표](https://github.com/0-FLANDRE-0/Tactical_Project/blob/82d75efe32e96ce44afb85ac149546129a1231cd/archive/ammo/README.md) · [KE 탄약 29종 영거리 3각도](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/ammo/NEAR_ZERO_10M_KE_PENETRATION_2026-11-08.md) · [기존 2단계 명중 설계](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/combat/TWO_STAGE_HIT_AND_360_ARMOR_RESOLUTION_DESIGN_2026-11-07.md) · [관통·차량 피해 설계](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/combat/PENETRATION_DAMAGE_AND_VEHICLE_HP_CONCEPT_2026-11-07.md)
 
 ## 1. 피격면의 상대 입사각: WIP10 박스 확률을 계승
 
@@ -31,7 +31,7 @@ else if theta <= 60: P = lerp(P30, P60, (theta-30)/30)
 else: P = lerp(P60, 0, (theta-60)/30)
 ```
 
-- **KE 29종:** [영거리 0/30/60° 표](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/ammo/NEAR_ZERO_10M_KE_PENETRATION_2026-11-08.md)와 [2km 0/30/60° 표](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/ammo/README.md)를 이용해 **각 각도 노드의 거리별 관통력을 선형 보간**한다. 0~10m는 근거리 기준값을 사용하고, **10m~2km**는 두 지점 사이 보간한다. **M829A1 0°**는 기존 100/500/1000/1500m 추가 노드를 우선 사용.
+- **KE 29종:** [영거리 0/30/60° 표](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/ammo/NEAR_ZERO_10M_KE_PENETRATION_2026-11-08.md)와 [2km 0/30/60° 표](https://github.com/0-FLANDRE-0/Tactical_Project/blob/82d75efe32e96ce44afb85ac149546129a1231cd/archive/ammo/README.md)를 이용해 **각 각도 노드의 거리별 관통력을 선형 보간**한다. 0~10m는 근거리 기준값을 사용하고, **10m~2km**는 두 지점 사이 보간한다. **M829A1 0°**는 기존 100/500/1000/1500m 추가 노드를 우선 사용.
 - **HEAT·ATGM CE:** 별도 거리 감쇄식이 정해지기 전까지 **기존 CE 2km 노드를 전 거리에서 동일하게 사용**하되, 각도별 보간은 위 방식으로 수행한다.
 - **HEP 스폴 CE 120**, **HE-FRAG CE 35·40**, **APERS KE 5** 등 *효과 지표*를 **직접 관통력으로 자동 재해석하면 안 된다**. 추후 별도 폭발관통·스폴·대인 판정 수치가 결정되면 그 전용 수치에 맞는 각도 보정을 설계한다.
 - **모든 보간 계산은 실수(소수점)**로 수행하며 탄약 데이터 노드만 5mm 단위다. **각 판정마다 5mm로 다시 반올림하지 않는다**. 기존 7구역 장갑의 RHAe에 별도 경사/LOS 배수를 중복 적용하지 않는다.
@@ -66,7 +66,7 @@ else:                 ricochetChance = 1
 
 ### 3-A. 탄약별 대응 표 — 국가별 목록을 전부 대조
 
-**'동계열 잠정 상속'은 검증된 동명 실측치가 아닌 게임용 도탄 기본값**이다. 0°/30°/60° 관통력 수치 그 자체는 [기존 탄약표](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/ammo/README.md)를 따르며, 이 표에는 **도탄 임계각만** 추가했다.
+**'동계열 잠정 상속'은 검증된 동명 실측치가 아닌 게임용 도탄 기본값**이다. 0°/30°/60° 관통력 수치 그 자체는 [기존 탄약표](https://github.com/0-FLANDRE-0/Tactical_Project/blob/82d75efe32e96ce44afb85ac149546129a1231cd/archive/ammo/README.md)를 따르며, 이 표에는 **도탄 임계각만** 추가했다.
 
 ### 미국 105mm
 
