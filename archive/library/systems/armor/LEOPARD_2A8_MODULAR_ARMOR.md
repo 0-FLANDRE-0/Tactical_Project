@@ -2,13 +2,13 @@
 
 > **게임 방호 설계 정본.** 확정·미정 상태를 구분하며 실제 장비의 공식 실측값이나 실행 코드 구현을 뜻하지 않는다.
 
-**차량 제원:** [Leopard 2A8](../../vehicles/tanks/modern/LEOPARD_2A8.md) · **원본:** [전차 아카이브 §10A/B](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/tanks/README.md). 기본차량 1,450 HP와 부위별 증가장갑 HP는 절대 합산하지 않음. **42.5%는 최소 잔존 추가 방호력**. Trophy HV는 별도 [APS](../aps/TROPHY_HV.md) 시스템.
+**차량 제원:** [Leopard 2A8](../../vehicles/tanks/modern/LEOPARD_2A8.md) · **원본:** [전차 아카이브 §10A/B](https://github.com/0-FLANDRE-0/Tactical_Project/blob/82d75efe32e96ce44afb85ac149546129a1231cd/archive/tanks/README.md). 기본차량 1,450 HP와 부위별 증가장갑 HP는 절대 합산하지 않음. **42.5%는 최소 잔존 추가 방호력**. Trophy HV는 별도 [APS](../aps/TROPHY_HV.md) 시스템.
 
 ### 10-A. 차체·포탑 방호력 및 차량 HP
 
 - **전차:** Leopard 2A8
 - **차량 최대 HP: 1,450** (모듈러 증가장갑의 각 부위별 HP 및 Trophy 요격탄 재고와 별도)
-- **주포:** 120mm Rheinmetall **L55A1**. 현대 탄약 **DM73은 L55A1 전용 제원**으로 이미 [탄약 기준표](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/ammo/README.md)의 현대 독일 120mm APFSDS 절에 기록. **2A8의 정식 적재량·탄종 혼합 프리셋은 아직 정하지 않음.**
+- **주포:** 120mm Rheinmetall **L55A1**. 현대 탄약 **DM73은 L55A1 전용 제원**으로 이미 [탄약 기준표](https://github.com/0-FLANDRE-0/Tactical_Project/blob/82d75efe32e96ce44afb85ac149546129a1231cd/archive/ammo/README.md)의 현대 독일 120mm APFSDS 절에 기록. **2A8의 정식 적재량·탄종 혼합 프리셋은 아직 정하지 않음.**
 - **장갑 명칭:** **모듈러 증가장갑** (프로젝트 내 설명형 명칭; 실물 공식 장갑 패키지 고유명사라고 단정하지 않음).
 - **7구역 순서:** 차체 전면 / 차체 측면 / 차체 후면 / 포탑 전면 / 포탑 측면 / 포탑 후면 / 통합 상부.
 
