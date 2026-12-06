@@ -1,6 +1,6 @@
 # 전차별 기본 탄종 지정 — NATO / 소련
 
-> **기본 지급 탄종 정본.** 참고 원문: [탄약 기준표](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/ammo/README.md) §5·§7. 실제 발수·구획·임무별 96개 프리셋은 [별도 검증 표](../../presets/1989/README.md) 참조. 호환성·희귀탄·미정 상태를 구분한다.
+> **기본 지급 탄종 정본.** 참고 원문: [탄약 기준표](https://github.com/0-FLANDRE-0/Tactical_Project/blob/82d75efe32e96ce44afb85ac149546129a1231cd/archive/ammo/README.md) §5·§7. 실제 발수·구획·임무별 96개 프리셋은 [별도 검증 표](../../presets/1989/README.md) 참조. 호환성·희귀탄·미정 상태를 구분한다.
 
 ## 5. NATO 전차별 기본탄
 
