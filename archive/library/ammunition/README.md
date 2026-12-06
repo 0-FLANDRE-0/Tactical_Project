@@ -1,16 +1,16 @@
 # TACTICAL 탄약·미사일 라이브러리 — 정식 카탈로그
 
-> **2026-11-19 5단계 전환 완료.** 탄종별 **관통력·기본 피해·속도**의 현행 데이터 진입점. 사용자 확정/잠정/미정 및 1989·후속 시대를 구별하고, [정본 소유권 규칙](../CANONICAL_RULES.md)에 따른다. 게임 코드는 변경하지 않았다.
+> 탄약별 관통력·기본 피해·속도의 현행 데이터 카탈로그. 확정·잠정·미정 및 1989·후속 시대를 구분하며 [정본 소유권 규칙](../CANONICAL_RULES.md)을 따른다. 설계와 실행 코드 구현은 별개다.
 
 ## 전차포 / 화포 탄약
 
-| 국적·구경 | 이관 문서 |
+| 국적·구경 | 개별 정본 |
 |---|---|
-| 미국 105mm | [US 105mm — M392A2·M728 APDS 및 M735·M774·M833·M900 APFSDS 5거리 KE·비행속도 확정(2026-11-22), 기본 피해 346/358/342/338/347/359HP 유지](cannon/US_105.md) |
-| 미국 120mm (1989) | [US 120mm — M829·M829A1·M830 (M829 계열 5거리 KE·탄속 확정)](cannon/US_120.md) |
-| 서독 105mm | [West Germany 105mm — DM13 APDS·DM23 APFSDS(M111)·DM33 APFSDS(M413) 5거리 KE·비행속도 확정(2026-11-22), 기본 피해 346/345/342HP 유지; DM33 속도는 2019년 사격표 재인용](cannon/WEST_GERMANY_105.md) |
-| 서독 120mm (1989) | [West Germany 120mm — DM13·DM23·DM23A1 5거리 KE·탄속 2026-11-22 확정(DM23A1은 DM23보다 0°/30°/60° +10/+8/+5 KE, 동일 탄속 2km 1,539m/s), DM33·DM33A1 탄속 동일 5노드 확정(2km 공통 1,530m/s·7.27%); DM43 L/44 5거리 KE·탄속 확정(1,660→1,565m/s, 374HP 유지) 및 L/55 운용 참조 프로필(1,740→1,640m/s, 10m/2km KE 별도) 추가](cannon/WEST_GERMANY_120_1989.md) |
-| 소련 125mm | [Soviet 125mm — 소련 APFSDS 6종 5거리 KE 관통력·비행속도(2026-11-22 최신), 피해 유지](cannon/SOVIET_125.md) |
+| 미국 105mm | [M392A2·M728 APDS, M735·M774·M833·M900 APFSDS 및 기타 탄약](cannon/US_105.md) |
+| 미국 120mm (1989) | [M829·M829A1·M830](cannon/US_120.md) |
+| 서독 105mm | [DM13 APDS·DM23 APFSDS(M111)·DM33 APFSDS(M413) 및 기타 탄약](cannon/WEST_GERMANY_105.md) |
+| 서독 120mm (1989) | [DM13·DM23·DM23A1·DM33·DM33A1·DM43 및 HEAT-MP](cannon/WEST_GERMANY_120_1989.md) |
+| 소련 125mm | [APFSDS 6종, HEAT·HE-FRAG·APERS](cannon/SOVIET_125.md) |
 | 동독 NVA 100/125mm | [NVA 탄약](cannon/NVA.md) |
 | 전차별 기본 지급 탄종 | [NATO·소련 기본 탄종 연결](cannon/DEFAULT_TANK_AMMO.md) |
 
@@ -22,10 +22,10 @@
 
 ## 후속 시대 / 현대 APFSDS
 
-- [현대 120mm 탄약 — DM53·DM53A1·DM63·DM63A1 L/44·L/55 5거리 KE·탄속, DM73 L/55A1 5거리 KE·탄속 및 Anti-ERA 확정, **DM83(KE2020Neo) L/55A1 5거리 KE·탄속 및 K5/Relikt/Malakhit Anti-ERA 2026-11-22 확정**(10m **730/625/435**, 2km **685/590/410** KE, 속도 **1,780→1,684m/s**, 2km 누적 감소 **96m/s / 약 5.39%**; **기본 차량 피해 430 HP·Anti-ERA 후속 확정**), 미국 M829A2/A3/A4 5거리·Anti-ERA 확정](modern/APFSDS_120MM.md)
-- [현대 러시아 125mm APFSDS — **3BM42M 레칼로·3BM46 초기 스비네츠**, 3BM59/60 스비네츠-1/2 및 3BM69/70 바쿠움](modern/APFSDS_125MM.md) — **3BM42M 2km KE 475/395/265·382 HP, 3BM46 505/430/295·398 HP 사용자 확정**. 2026-11-23 외부 자료 조사로 **3BM42M 포구초속 1,750m/s·3BM46 1,700m/s 자료기반 잠정 참고값** 및 **외부 게임 비행거리 관통력에 기초한 5거리 KE 검토용 후보** 추가. **신규 속도는 아직 최종 사용자 미확정, 후보 5거리 KE는 정본 판정값 아님**. 거리별 탄속·Anti-ERA·차량 적재 미정, 1989 소련탄 및 기존 3BM59/60·69/70 제원 불변.
-- **Anti-ERA 최신 확정(2026-11-22):** 미국 M829A1 **0%** 및 M829A2/A3/A4 **K5 38.5%/74.8%/89.8%·Relikt 18.6%/47.6%/62.5%·Malakhit 2.0%/26.2%/54.8%** 불변. 독일 **DM53/DM53A1/DM63/DM63A1 기준 K5/Relikt/Malakhit 감쇄 39.2%/9.42%/4.12%**, K5 비기폭 **DM53 계열 18.6%·DM63 계열 23.8%**. **DM73 기준 K5/Relikt/Malakhit 44.8%/15.2%/6.25%, K5 비기폭 30.4%** 신규 확정. **Rh120 L/55 및 L/55A1 발사 시 모든 확정 ERA 감쇄율 ×1.08, K5 비기폭 확률 ×1.06**(상대 비율, %p 합산 아님). **DM73 L/55A1 실제 운용값 K5/Relikt/Malakhit 48.384%/16.416%/6.75%, K5 비기폭 32.224%**. 비기폭 시 K5 +10 KE·피복 −4.5%p, 정상 기폭 시 해당 감쇄율·피복 −15%p. **다층 ERA는 최외곽 한 층에만 효과**, 기존 KE·탄속·HP·미국탄·게임 코드 불변. 상세 [Anti-ERA 정본](../systems/armor/ANTI_ERA.md), [피복 소모 정본](../systems/armor/SEVEN_ZONE_AND_KONTAKT_ERA.md) 참조. **DM83(KE2020Neo) Anti-ERA 추가 확정:** 기준 K5/Relikt/Malakhit **52.5%/25%/13.5%**, K5 비기폭 **36%**. L/55A1 실효 감쇄 **56.7%/27%/14.58%**, K5 비기폭 **38.16%**(기준값 ×1.08 / ×1.06, 단 한 번). K5 비기폭 시 **+10 KE 고정·피복 −4.5%p**, 정상 시 **+51.96 KE·피복 −15%p**. 일반 Relikt 잔존 **+175.2 KE**, Malakhit **+234.905 KE**. **DM83 5거리 KE·탄속 불변, 기본 HP 피해 430 확정**.
-- [근거리 0~10m KE 29종 3각도 이관본](references/NEAR_ZERO_10M_KE.md) — 원본 29종의 게임용 10m/2km 표와 추정·검토 메모 보존.
+- [현대 120mm 탄약 — DM53·DM53A1·DM63·DM63A1(L/44·L/55), DM73·DM83(L/55A1), M829A2/A3/A4 및 M830A1](modern/APFSDS_120MM.md). 포신별 제원, 거리 노드, 피해 및 Anti-ERA를 구분한다.
+- [현대 러시아 125mm APFSDS — 3BM42M·3BM46·3BM59/60·3BM69/70](modern/APFSDS_125MM.md). 3BM42M·3BM46의 포구초속은 자료기반 잠정값이며 근거리 KE 후보표는 정본 판정값이 아니다. 6종의 확정·미정 항목은 개별 정본 참조.
+- [Anti-ERA 정본](../systems/armor/ANTI_ERA.md) · [피복 소모 정본](../systems/armor/SEVEN_ZONE_AND_KONTAKT_ERA.md). 탄종×ERA별 감쇄율, K5 비기폭, 포신별 보너스, 다층 ERA 최외곽층 적용과 피복 손실의 담당 정본.
+- [근거리 0~10m KE 29종 3각도 참조표](references/NEAR_ZERO_10M_KE.md). 현행 기준표 및 추정 방식이며 개별 탄약 정본을 우선한다.
 
 ## 미사일
 
