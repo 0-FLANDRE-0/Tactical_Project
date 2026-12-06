@@ -2,7 +2,7 @@
 
 > **게임 방호 설계 정본.** 확정·미정 상태를 구분하며 실제 장비의 공식 실측값이나 실행 코드 구현을 뜻하지 않는다.
 
-**원본:** [Leopard 2A8 §10-C](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/tanks/README.md) · [전차 정본](../../vehicles/tanks/modern/LEOPARD_2A8.md).
+**원본:** [Leopard 2A8 §10-C](https://github.com/0-FLANDRE-0/Tactical_Project/blob/82d75efe32e96ce44afb85ac149546129a1231cd/archive/tanks/README.md) · [전차 정본](../../vehicles/tanks/modern/LEOPARD_2A8.md).
 
 ### 10-C. Trophy HV 능동방호체계(APS)
 
