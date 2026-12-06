@@ -46,6 +46,8 @@
 | 미국 AGM-114A | [Hellfire](missiles/AGM_114A_HELLFIRE.md) | AH-64A 관련 |
 | 소련 Mi-24 탑재 | [Hind ATGM](missiles/MI24_ATGM.md) | 6종 제원, 희귀 도입 설정 구분 |
 
+- [AIM-9L Sidewinder](missiles/AIM_9L_SIDEWINDER.md) — A-10A 자체 방어용 무장 정본.
+
 ## 1989 적재·전투 규칙
 
 - [검산한 32종 × 3 = 96개 프리셋](../presets/1989/README.md)
