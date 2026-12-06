@@ -53,11 +53,12 @@
 - **표와 설명의 상태를 일치**시킨다. 일부 탄종만 확정됐을 때 표 전체를 잠정/확정으로 일괄 표시하지 않고 탄종별로 구분한다. 잠정 후보를 최신 확정값처럼 취급하거나 자동 덮어쓰지 않는다.
 - **검증 결과는 작업 범위에 맞춰 보고:** 자동 대조, 의미 검토, 계산 재검산, 링크 확인, 실행 테스트를 구분하고 실시하지 않은 항목은 통과로 표시하지 않는다. 불명확한 데이터는 임의 변경하지 않는다.
 - **변경 작업 검증:** 표의 현행 KE/CE·HP·탄속·피복률·적재수·공식과 계산 순서를 대조한다. 기존 값의 삭제가 최신 설계 수치, 필수 근거, 중요한 예외를 없애는 경우에는 삭제하지 않는다. 다른 정본·목차에 중복된 폐기 수치가 없는지도 후속 확인한다.
+- **출처와 현행 참조의 구분:** 과거 원문을 인용할 때는 실제 본문이 보존된 고정 Git 커밋을 연결한다. 현행 값·규칙은 담당 정본을 연결하고, 과거 원문 또는 정본 안내 페이지를 현재 데이터의 대체물로 사용하지 않는다.
 - **이력의 위치:** 원래부터 과거 설계·WIP·검토를 보관하는 `archive/instructions/`, `archive/library/history/`, `archive/library/migration/` 등은 이 규칙을 이유로 일괄 삭제하지 않는다. **현행 정본의 이력성 문장만 정리**하고, 필요한 복구는 Git을 사용한다.
 
 ## 3. 기존 아카이브·Git 이력과 관계
 
-- 이전 통합 원본 [전차](../tanks/README.md), [탄약](../ammo/README.md), [Bradley/TOW](../vehicles/USAREUR_IFV_CFV_ROSTER_PLAN_2026-11-12.md)은 **데이터 추적용 레거시 문서**로 그대로 둔다. 파일 상단 안내가 새 라이브러리 정본을 가리킨다. 기존 다른 차량·코드·WIP 자료도 삭제하지 않았다.
+- 이전 통합 문서의 안내 페이지 [전차](../tanks/README.md), [탄약](../ammo/README.md), 원본 [Bradley/TOW](../vehicles/USAREUR_IFV_CFV_ROSTER_PLAN_2026-11-12.md)은 **데이터 추적용 레거시 문서**로 그대로 둔다. 전차·탄약 통합 원본은 [고정 백업 커밋](https://github.com/0-FLANDRE-0/Tactical_Project/tree/82d75efe32e96ce44afb85ac149546129a1231cd/archive)에 보존한다. 기존 다른 차량·코드·WIP 자료도 삭제하지 않았다.
 - **정리 이전 고정 백업 브랜치:** [archive-library-baseline-2026-11-19](https://github.com/0-FLANDRE-0/Tactical_Project/tree/archive-library-baseline-2026-11-19), 고정 기준 커밋 `1593dc2caab7c55af85c4df9acf748d2f2fe0706`.
 - **구형 데이터 정리 방식:** 현재 목차에서는 읽기 편한 신규 문서만 노출하고, 구형 숫자·논의·WIP는 이력 링크/Git 백업으로 접근한다. **전역 의미·코드 검증 없이 63개 원본이나 시제품 파일을 대량 삭제하지 않는다.**
 - **수치 확인 근거:** [1단계 원본 파일 SHA](migration/BASELINE_FILE_MANIFEST_2026-11-19.json), [3단계 96개 프리셋 검산](migration/STAGE3_MIGRATION_VERIFICATION_2026-11-19.md), [4단계 공통 시스템 검증](migration/STAGE4_SYSTEM_HISTORY_AUDIT_2026-11-19.md), [5단계 최종 검증 보고서](migration/STAGE5_FINAL_VALIDATION_2026-11-19.md).
