@@ -1,6 +1,6 @@
 # 1989년 본편 전차 32종 — 국가별 검색 색인
 
-> 본편 1989년 전차 32종 검색 색인. 국가별 파일은 상세 방호력·HP 정본이며 이 색인은 탐색용 파생 표다. 미국 5 + 서독 6 + 소련 14 + 동독 7. [참고 원문 §9](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/tanks/README.md).
+> 본편 1989년 전차 32종 검색 색인. 국가별 파일은 상세 방호력·HP 정본이며 이 색인은 탐색용 파생 표다. 미국 5 + 서독 6 + 소련 14 + 동독 7. [참고 원문 §9](https://github.com/0-FLANDRE-0/Tactical_Project/blob/82d75efe32e96ce44afb85ac149546129a1231cd/archive/tanks/README.md).
 
 - [1989년 32종 통합 상부장갑 및 ERA 상부 피복률](UPPER_ARMOR.md)
 - [1989년 96개 탄약 적재 프리셋](../../../presets/1989/README.md)
