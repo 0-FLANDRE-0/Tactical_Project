@@ -48,4 +48,8 @@
 - [Mi-24D·V·P Hind](1989/air/MI24_D_V_P.md) · [Mi-24 탑재 대전차유도미사일](../ammunition/missiles/MI24_ATGM.md)
 - [Mi-24D/V/P 방어 장비](1989/air/MI24_D_V_P.md) — D형 Lipa 선택 장착(기본 미장착), V/P형 기본 장착. [플레어·Lipa 상세](../systems/air/MI24_FLARE_LIPA.md).
 
+## 1989 고정익 공격기
+
+- [A-10A Thunderbolt II](1989/air/A10A.md) · [AIM-9L](../ammunition/missiles/AIM_9L_SIDEWINDER.md) · [플레어·채프](../systems/air/A10A_FLARE_CHAFF.md).
+
 **공통 전투 시스템 정본**은 [시스템 카탈로그](../systems/README.md), **구형 자료**는 [이력 자료실](../history/README.md)에서 구분한다. 게임 코드 구현 사실은 별도 확인.
