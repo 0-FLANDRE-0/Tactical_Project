@@ -1,11 +1,11 @@
 # 1989 본편 전차 32종 × 3 = 96개 탄약 프리셋
 
-> **2026-11-19 5단계 정본 전환 완료 — 원본 비교 통과.** 원본 공유 템플릿 **18개 × 3 = 54개 행**을 **차량 32종 × 3 = 96개 행**으로 확장. 모든 구획 발수 합계를 검산했고 **원본 32개 차량 최대 HP 목록과 차명 집합을 대조**했다. 프리셋 수치 변경·게임 코드 수정 없음. [전차 원본](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/tanks/README.md) · [탄약 원본 §11](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/ammo/README.md)
+> **1989 본편 탄약 적재 정본.** 32개 차량별 기본·대기갑·화력지원 프리셋. 적재량이 같은 형식은 동일 구획별 구성을 공유한다. 참고 원문: [전차 원본](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/tanks/README.md) · [탄약 원본 §11](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/ammo/README.md).
 
-- **정형 데이터:** [`TANK_LOADOUTS_96.json`](TANK_LOADOUTS_96.json). **현행 정본은 이 JSON과 본 문서**, 기존 `archive/ammo/README.md`는 레거시 출처 기록.
-- **자주대공포 별도 탄띠(96개 전차 프리셋에 포함하지 않음):** [M163·ZSU-23-4 HE×3+AP×1 단일 고정 탄띠](AA_FIXED_BELTS_M163_SHILKA.md), [게파르트 전용 탄띠/DM23 별도](GEPARD_BELTS.md). M163 총 2,100발(즉응 1,031·준즉응 1,069), **쉴카 2,000발 전량 즉응(포 4문×500발)**. 기존 `TANK_LOADOUTS_96.json` 불변.
-- **2S6 퉁구스카 기관포 별도 고정 탄띠:** [HEF-I→HEF-T→HEF-I→AP-T](TUNGUSKA_2A38_BELT.md) — 총 **1,936발**, HEF-I 968/HEF-T 484/AP-T 484, [30mm 탄약 정본](../../ammunition/autocannon/TUNGUSKA_30MM_2A38.md). 기존 전차 96개 JSON 미변경.
-- **수량 표기:** 소련/NVA = AP/HEAT/HE/ATGM, NATO = AP/HEAT/HEP. 준즉응탄이 없는 곳은 —로 표시. 표의 개별 차량은 원본에서 같은 편성 템플릿을 공유하던 형식을 풀어 쓴 것임.
+- **정형 데이터:** [`TANK_LOADOUTS_96.json`](TANK_LOADOUTS_96.json). **현행 정본은 이 JSON과 본 문서**, `archive/ammo/README.md`는 참고 원문.
+- **자주대공포 별도 탄띠(96개 전차 프리셋에 포함하지 않음):** [M163·ZSU-23-4 HE×3+AP×1 단일 고정 탄띠](AA_FIXED_BELTS_M163_SHILKA.md), [게파르트 전용 탄띠/DM23 별도](GEPARD_BELTS.md). M163 총 2,100발(즉응 1,031·준즉응 1,069), **쉴카 2,000발 전량 즉응(포 4문×500발)**.
+- **2S6 퉁구스카 기관포 별도 고정 탄띠:** [HEF-I→HEF-T→HEF-I→AP-T](TUNGUSKA_2A38_BELT.md) — 총 **1,936발**, HEF-I 968/HEF-T 484/AP-T 484, [30mm 탄약 정본](../../ammunition/autocannon/TUNGUSKA_30MM_2A38.md).
+- **수량 표기:** 소련/NVA = AP/HEAT/HE/ATGM, NATO = AP/HEAT/HEP. 준즉응탄이 없는 곳은 —로 표시. 차량별 프리셋을 개별 행으로 표시.
 
 | 진영 | 차량 형식 | 프리셋 | 즉응탄 | 준즉응탄 | 예비탄 | 총탄 |
 |---|---|---|---|---|---|---:|
@@ -109,5 +109,5 @@
 ## 데이터 경계
 
 - **1989년 본편만 포함:** M1A2 (1992/1998), 현대 Leopard 2A8, 1990년 이후 TOW 2B는 포함하지 않음.
-- **프리셋과 기본 지급탄은 별개:** 특정 편성의 AP/HEAT 분량만 기록하고, 실제 탄종명/호환성은 원본의 기본탄 목록에 따름.
-- **실행 코드 미변경:** 라이브러리 생성으로 96개 프리셋이 런타임에 자동 등록되는 것은 아님.
+- **프리셋과 기본 지급탄은 별개:** 적재 분량은 본 표, 실제 탄종명·호환성은 [기본 지급 탄종 정본](../../ammunition/cannon/DEFAULT_TANK_AMMO.md)을 따른다.
+- **실행 경계:** 설계 프리셋과 런타임 등록 여부는 별개다.
