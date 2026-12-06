@@ -7,7 +7,7 @@
 > **기록일:** 2026-11-08 (KST)
 > **성격:** 사용자와 논의한 후속 보병 설계의 보존. **사용자 방향**, **검토용 게임 수치**, **제안**, **미정**을 구분한다. 구현 지시서나 완료 보고가 아니다.
 > **현재 코드:** main의 WIP10. 이 문서의 보병 시스템과 아래 탄약은 실행 게임에 아직 연결되지 않았다.
-> **관련 문서:** [진행 계획](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/NEXT_STEPS_2026-11-07.md) · [전차 기준표](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/tanks/README.md) · [탄약·장전·보급 설계](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/ammo/README.md)
+> **관련 문서:** [진행 계획](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/NEXT_STEPS_2026-11-07.md) · [전차 기준표](https://github.com/0-FLANDRE-0/Tactical_Project/blob/82d75efe32e96ce44afb85ac149546129a1231cd/archive/tanks/README.md) · [탄약·장전·보급 설계](https://github.com/0-FLANDRE-0/Tactical_Project/blob/82d75efe32e96ce44afb85ac149546129a1231cd/archive/ammo/README.md)
 
 ## 1. 플레이어와 내부 AI의 역할 — 사용자 방향
 
@@ -64,7 +64,7 @@
 
 - 배치 단계에서 어느 탄약을 어떤 비율로 적재할지 정할 수 있다.
 - 보급지점에서는 **보급포인트를 소모해 탄약을 채우면서 탄약 비율·프리셋도 변경**할 수 있게 한다.
-- 전투 중 세부 사격과 탄종 선택의 자동화 방향은 기존 [탄약 설계 §13](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/ammo/README.md)과 연결한다.
+- 전투 중 세부 사격과 탄종 선택의 자동화 방향은 기존 [탄약 설계 §13](https://github.com/0-FLANDRE-0/Tactical_Project/blob/82d75efe32e96ce44afb85ac149546129a1231cd/archive/ammo/README.md)과 연결한다.
 - 보급 비용, 잔탄 회수·교환, 소요 시간, 작업 중 이동·중단 처리와 UI는 미정이다.
 
 ## 6. 논의 중 제안 — 사용자 확정 사항과 구분
@@ -88,7 +88,7 @@
 
 ## 8. 다음 전차 WIP와의 관계
 
-2026-11-08 사용자 결정으로 다음 최소 전투 WIP는 **아군·적군 모두 M1A2 (1998)의 동일한 게임 성능**을 사용하는 방향이다. [전차 기준표 §8·§9](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/tanks/README.md)의 해당 형식 데이터를 적용하는 것을 목표로 한다. 기존 M1A2 시험 프로파일과 연식별 아카이브 데이터를 구분한다.
+2026-11-08 사용자 결정으로 다음 최소 전투 WIP는 **아군·적군 모두 M1A2 (1998)의 동일한 게임 성능**을 사용하는 방향이다. [전차 기준표 §8·§9](https://github.com/0-FLANDRE-0/Tactical_Project/blob/82d75efe32e96ce44afb85ac149546129a1231cd/archive/tanks/README.md)의 해당 형식 데이터를 적용하는 것을 목표로 한다. 기존 M1A2 시험 프로파일과 연식별 아카이브 데이터를 구분한다.
 
 이 결정은 다음 WIP의 시험 기준이며, **이번 보병 백업 작업에서 실행 코드나 전차 스펙을 적용한 것은 아니다.** 다음 작업 범위와 미정 값은 진행 계획에서 별도로 다룬다.
 
