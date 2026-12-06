@@ -1,6 +1,6 @@
 # 동독 본편 전차 — TACTICAL 1989 정본
 
-> **게임 설계 정본.** 원본 [`archive/tanks/README.md`](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/tanks/README.md)의 §6와 §9-D 참고. 확정·잠정·미정 구분은 본문에 표시한다. 시스템 공통 방호 규칙은 [기존 전차 원본 §1](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/tanks/README.md) 참조.
+> **게임 설계 정본.** 원본 [`archive/tanks/README.md`](https://github.com/0-FLANDRE-0/Tactical_Project/blob/82d75efe32e96ce44afb85ac149546129a1231cd/archive/tanks/README.md)의 §6와 §9-D 참고. 확정·잠정·미정 구분은 본문에 표시한다. 시스템 공통 방호 규칙은 [기존 전차 원본 §1](https://github.com/0-FLANDRE-0/Tactical_Project/blob/82d75efe32e96ce44afb85ac149546129a1231cd/archive/tanks/README.md) 참조.
 
 ## 6. 동독 NVA 전차
 
@@ -8,8 +8,8 @@ T-72 Ural (1973), T-72M (1981), T-72M (1986), T-72M1 (1987), T-55A, T-55AM2, T-5
 
 - T-55AM2B는 게임 편성상 9M117 포발사 미사일 적재를 허용하며 3종 프리셋도 확정됐다. T-55AM2는 해당 ATGM을 기본 지급하지 않는다. 실제 역사적 보급 범위는 별개 확인 사항.
 - **T-72 Ural (1973, Object 172M) 초기형**은 NVA 정식 목록에서 T-72M/M1과 별개 차량으로 취급한다. 동독군 초기 운용 T-72와 원형 소련 내수형의 세부 수출 사양은 차이가 있을 수 있으므로, 1973 우랄 사양의 게임상 편성으로 구분한다.
-- T-72 Ural (1973)은 복합장갑 차체 전면·주조강 포탑의 초기형이며 구형 광학 거리측정기와 125mm 자동장전장치를 사용한다. 기본 ERA와 포발사 미사일 유도 기능은 없다. **게임 탄약 총 39발(즉응 22·예비 17), 3종 프리셋 확정**([탄약 기준표](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/ammo/README.md) §11). 동독 수출형의 역사적 용량 검증 여부와 게임용 확정값을 혼동하지 않는다.
-- 동독 NVA T-72 4형식과 T-55 3형식의 방호력은 아래 표를 따르고, **모두 3종씩 확정한 적재 프리셋**은 [탄약 기준표](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/ammo/README.md) §11을 따른다. 역사적 편성과 구획 용량의 검증 상태는 별도로 유지한다.
+- T-72 Ural (1973)은 복합장갑 차체 전면·주조강 포탑의 초기형이며 구형 광학 거리측정기와 125mm 자동장전장치를 사용한다. 기본 ERA와 포발사 미사일 유도 기능은 없다. **게임 탄약 총 39발(즉응 22·예비 17), 3종 프리셋 확정**([탄약 기준표](https://github.com/0-FLANDRE-0/Tactical_Project/blob/82d75efe32e96ce44afb85ac149546129a1231cd/archive/ammo/README.md) §11). 동독 수출형의 역사적 용량 검증 여부와 게임용 확정값을 혼동하지 않는다.
+- 동독 NVA T-72 4형식과 T-55 3형식의 방호력은 아래 표를 따르고, **모두 3종씩 확정한 적재 프리셋**은 [탄약 기준표](https://github.com/0-FLANDRE-0/Tactical_Project/blob/82d75efe32e96ce44afb85ac149546129a1231cd/archive/ammo/README.md) §11을 따른다. 역사적 편성과 구획 용량의 검증 상태는 별도로 유지한다.
 ### 동독 NVA T-72 초기형·수출형 — 기본 방호력
 
 **게임용 기본 방호력 KE(CE), mm RHAe, ERA 없음.** 게임 대표값이며 실제 기밀 방호력이나 균일한 주조판 두께를 뜻하지 않음. 방호력은 차체 전면/측면/후면, 포탑 전면/측면/후면의 6구역으로 관리.
@@ -54,7 +54,7 @@ T-72 Ural (1973), T-72M (1981), T-72M (1986), T-72M1 (1987), T-55A, T-55AM2, T-5
 
 - **T-55 계열 확정값:** 기본 포탑 전면은 3형식 모두 250(250). T-55AM2/AM2B의 BDD가 정상 적용된 포탑 전면 총 방호력은 350(490).
 - **피복률과 내구도 분리:** BDD 피복률 고정, 부위별 HP **차체 전면 850/포탑 전면 950/포탑 측면 550**, 감쇄율 **APFSDS/APDS 30%, HEAT/ATGM 35%, HEP/HESH 80%, HE 85%**, 최소 잔존 방호력 **25%**를 [비폭발성 증가장갑 정본](../../../systems/armor/NON_EXPLOSIVE_ADDON_ARMOR.md)에 따라 적용한다. **폭발성 탄종은 비관통이어도 기폭 시 장갑 HP 손상**, 빈 지점은 감쇄율 적용 후 피복 지점 손실의 50%. 빈 지점 APFSDS/APDS는 손실 0. 미기폭·수리 방식 미정.
-- T-55A는 BDD 미장착 기본형. T-55AM2/AM2B는 BDD 추가장갑을 적용하며, **AM2B만 9M117을 게임용 프리셋에 적재**한다. 각각의 기본·대기갑·화력지원 발수는 [탄약 기준표](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/ammo/README.md) §11에 확정됨. 실전 지급에 대한 역사적 검증은 별도다.
+- T-55A는 BDD 미장착 기본형. T-55AM2/AM2B는 BDD 추가장갑을 적용하며, **AM2B만 9M117을 게임용 프리셋에 적재**한다. 각각의 기본·대기갑·화력지원 발수는 [탄약 기준표](https://github.com/0-FLANDRE-0/Tactical_Project/blob/82d75efe32e96ce44afb85ac149546129a1231cd/archive/ammo/README.md) §11에 확정됨. 실전 지급에 대한 역사적 검증은 별도다.
 
 - **NVA ERA 조사 메모(2026-11-07):** 1989년 동독군의 위 7형식 중 **Kontakt-1/Kontakt-5 폭발반응장갑의 표준 장착 실전형은 확인되지 않음**. T-72M 1986형 전면 보강은 강철 증가장갑이며 ERA가 아님. T-55AM2/AM2B의 BDD는 비폭발성 복합/반응형(NERA)으로 기술되는 추가 장갑이며, 게임상 소모식 폭발반응장갑과 구별해 **기본 KE/CE와 별도 추가장갑 수치·피복률·내구도로 관리**한다. 역사적 기본 편성에서 ERA 없는 전차로 취급을 권장하지만 **대체역사 희귀 개수형 ERA 장착 여부는 미정**.
 - **조사 근거:** [NVA T-72 개량형 기록](https://tank-afv.com/coldwar/East_Germany/Nationale-Volksarmee.php) / [동독 T-72M1과 Kontakt-1 비장착 구분](https://armoredwarfare.com/en/news/general/development-t-72m1) / [T-55AM2B의 BDD 장갑](https://tank-afv.com/coldwar/East_Germany/T-55-AM2B.php).
