@@ -11,6 +11,7 @@
 | 서독 105mm | [DM13 APDS·DM23 APFSDS(M111)·DM33 APFSDS(M413) 및 기타 탄약](cannon/WEST_GERMANY_105.md) |
 | 서독 120mm (1989) | [DM13·DM23·DM23A1·DM33·DM33A1·DM43 및 HEAT-MP](cannon/WEST_GERMANY_120_1989.md) |
 | 소련 125mm | [APFSDS 6종, HEAT·HE-FRAG·APERS](cannon/SOVIET_125.md) |
+| 소련 BMP-3 100mm | [2A70 고폭탄](../vehicles/1989/ifv/BMP_3.md#3-100mm-2a70-고폭탄) |
 | 동독 NVA 100/125mm | [NVA 탄약](cannon/NVA.md) |
 | 전차별 기본 지급 탄종 | [NATO·소련 기본 탄종 연결](cannon/DEFAULT_TANK_AMMO.md) |
 
@@ -26,6 +27,8 @@
 - [공통 기관총 기본탄](../vehicles/1989/apc/APC_BASE_AND_MACHINEGUNS.md). 개별 차량 및 무장 적용 범위는 차량 정본 참조.
 
 ## 후속 시대 / 현대 IFV 기관포
+
+- [3UBR11 APFSDS-T](autocannon/3UBR11.md) — BMP 후속 시대 기관포탄 정본.
 
 - [Puma MK30-2/ABM — 30mm DM33·DM21](../vehicles/modern/ifv/PUMA_S0_VJTF.md#4-mk30-2abm-30mm-기관포) — 차량 정본이 탄약 수치도 담당. 게파르트 35mm DM21과 별도.
 
@@ -49,6 +52,7 @@
 | 소련 125mm 포발사 9M112/9M119 | [Soviet 125 ATGM](missiles/SOVIET_125_GUN_LAUNCHED.md) | 후기 9M119M 1989 제외, 9M124 선택 미정 |
 | 서독 MILAN 1/2 | [MILAN](missiles/MILAN_1_2.md) | Marder 관련 |
 | 현대 Spike LR / LR II | [Spike 계열](missiles/SPIKE_LR_LR2.md) | 현대 Puma VJTF 예정 미사일, 제원 및 유도 특성 정본 |
+| 100mm 포발사 9M117 계열 | [9M117 / 9M117M1](missiles/9M117_FAMILY.md) | 기본형 기존 NVA 데이터 참조, M1 후속 시대 |
 | 소련 BMP 탑재 | [BMP ATGM](missiles/BMP_ATGM.md) | 차량별 호환 |
 | 미국 AGM-114A | [Hellfire](missiles/AGM_114A_HELLFIRE.md) | AH-64A 관련 |
 | 소련 Mi-24 탑재 | [Hind ATGM](missiles/MI24_ATGM.md) | 6종 제원, 희귀 도입 설정 구분 |

@@ -27,7 +27,7 @@
 |---|---|
 | 미국 IFV/CFV | [M2·M2A1·M2A2 Bradley](1989/ifv/BRADLEY.md) · [TOW 미사일 정본](../ammunition/missiles/TOW_FAMILY.md) |
 | 서독 IFV | [Marder 1A2/1A3](1989/ifv/MARDER_1A2_1A3.md) · [MILAN](../ammunition/missiles/MILAN_1_2.md) |
-| 소련 IFV | [BMP-1·1P·2](1989/ifv/BMP_1_1P_2.md) · [BMP 탑재 ATGM](../ammunition/missiles/BMP_ATGM.md) |
+| 소련 IFV | [BMP-1·1P·2](1989/ifv/BMP_1_1P_2.md) · [BMP-3](1989/ifv/BMP_3.md) · [BMP 탑재 ATGM](../ammunition/missiles/BMP_ATGM.md) · [9M117 계열](../ammunition/missiles/9M117_FAMILY.md) |
 | APC 기본형 | [M113A2/A3·BTR-70/80](1989/apc/APC_BASE_AND_MACHINEGUNS.md) |
 | APC 추가형 | [BTR-60PB·M113G·Fuchs·BTR-50PK·MT-LB](1989/apc/APC_ADDITIONAL.md) |
 | 정찰차량 | [BRDM-2·Luchs·BRM-1K·M3/M3A1 Bradley](1989/recon/RECON_VEHICLES.md) |
