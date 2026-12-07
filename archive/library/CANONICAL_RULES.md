@@ -28,7 +28,7 @@
 | **공중장비 입사각 판정 생략** | [입사각·도탄/공중 예외](systems/combat/ANGLE_RICOCHET_FUZE.md) | 헬기·고정익·공중장비 **전부** 입사각·각도별 관통력·각도 도탄 생략, 탄종별 **거리별 0° KE/CE** 사용. 거리·명중/산포·비행시간은 유지, 지상장갑 판정은 변경 없음 |
 | **IFV 고폭탄 지상·공중 피해곡선 공통화** | [DM21 기준 IFV HE 공통정본](systems/combat/IFV_HE_DAMAGE_CURVES.md) | **20/25/30mm IFV 기관포 고폭탄**은 DM21과 **동일한 지상·공중 구분 및 감쇄 형태**를 사용. **BMP-1/1P 73mm 2A28 그롬 OG-15V는 적용 제외**, 원래 282 HP 및 거리별 CE 기준 유지. **기본 HP·기존 탄종별 CE 판정값 불변**, CE 기준점 대응·보간 공식 미정 |
 | **현대 러시아 125mm APFSDS 3BM42M·3BM46·3BM59/60/69/70** | [현대 러시아 125mm 정본](ammunition/modern/APFSDS_125MM.md) | DM73·M829A4와 같은 현대 별도 탄약 영역. KE·기본 HP·포구초속은 해당 파일 소유; 1989년 소련 125mm 문서와 분리 |
-| TOW, MILAN, Hellfire, BMP·Mi-24·소련 125mm 포발사 미사일 | [미사일 카탈로그](ammunition/README.md) | 미사일 자체 성능은 미사일 문서가 우선, 차량은 발사대 호환만 참조 |
+| TOW, MILAN, Hellfire, BMP·Mi-24·소련 125mm 포발사 미사일, 현대 Spike LR/LR II | [미사일 카탈로그](ammunition/README.md) | 미사일 자체 성능은 미사일 문서가 우선, 차량은 발사대 호환만 참조 |
 | 1989 32×3 적재 프리셋 | [96개 정형 JSON](presets/1989/TANK_LOADOUTS_96.json) 및 [읽기용 표](presets/1989/README.md) | 원본 54개 공유 템플릿은 [보존본](presets/1989/SOURCE_TEMPLATES_54.md) |
 | 7구역/ERA·추가장갑·Anti-ERA·APS **계산 규칙** | [방호·APS](systems/README.md) | 각종 장갑 **작동 규칙**의 정본. 차량별 장갑 숫자는 해당 차량 항목 우선 |
 | 관통·피해·과관통·신관·기관포·모듈·잔해 | [전투 시스템](systems/combat/README.md) | 해당 시스템 계산식과 사용자 확정/미정 상태의 정본 |
