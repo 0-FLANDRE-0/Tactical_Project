@@ -25,6 +25,10 @@
 - [IFV 기관포 피해 및 M791/M919 잠정 시험값](../systems/combat/AUTOCANNON_DAMAGE.md) · [M242/M792](../vehicles/1989/ifv/BRADLEY.md) · [Rh 202](../vehicles/1989/ifv/MARDER_1A2_1A3.md) · [2A42 및 2A28](../vehicles/1989/ifv/BMP_1_1P_2.md).
 - [공통 기관총 기본탄](../vehicles/1989/apc/APC_BASE_AND_MACHINEGUNS.md). 개별 차량 및 무장 적용 범위는 차량 정본 참조.
 
+## 후속 시대 / 현대 IFV 기관포
+
+- [Puma MK30-2/ABM — 30mm DM33·DM21](../vehicles/modern/ifv/PUMA_S0_VJTF.md#4-mk30-2abm-30mm-기관포) — 차량 정본이 탄약 수치도 담당. 게파르트 35mm DM21과 별도.
+
 ## 후속 시대 / 현대 APFSDS
 
 - [현대 120mm 탄약 — DM53·DM53A1·DM63·DM63A1(L/44·L/55), DM73·DM83(L/55A1), M829A2/A3/A4 및 M830A1](modern/APFSDS_120MM.md). 포신별 제원, 거리 노드, 피해 및 Anti-ERA를 구분한다.
