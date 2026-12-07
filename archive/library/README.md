@@ -27,7 +27,7 @@
 - [수색·추적 레이더](systems/air/RADAR_SEARCH_TRACKING.md) · [플레어·IRCCM](systems/air/COUNTERMEASURES_FLARE_IRCCM_ECCM.md) · [대공포 명중률](systems/air/AA_GUN_HIT_PROBABILITY.md)
 - [공중 표적 피해](systems/combat/AIR_TARGET_DAMAGE.md) · [IFV HE 피해](systems/combat/IFV_HE_DAMAGE_CURVES.md) · [도탄·입사각](systems/combat/ANGLE_RICOCHET_FUZE.md) · [2km 이후 관통력](systems/combat/RANGE_PENETRATION_EXTRAPOLATION.md)
 
-- [승무원·모듈·탄약고·누적 확률](systems/combat/MODULE_CREW_AMMO_INCIDENTS.md) — 범용 피격 반응과 회복 설계 (2026-12-07)
+- [승무원·모듈·탄약고·누적 확률·스트레스](systems/combat/MODULE_CREW_AMMO_INCIDENTS.md) — 범용 피격 반응과 회복, 개인 스트레스·차량 사기 설계 (2026-12-07)
 
 ## 읽을 때 주의할 것
 
