@@ -14,7 +14,7 @@
 
 ## 추가 편성 설계 (기존 32종 집계 외)
 
-- [영국 MBT 추가 편성](UK.md) — 치프틴 4형식 및 챌린저 1 Mk.2/Mk.3 예정.
+- [영국 MBT 추가 편성](UK.md) — 치프틴 4형식 기본장갑·HP·Stillbrew 확정 기록 및 챌린저 1 Mk.2/Mk.3 예정. 적재 프리셋 별도.
 - [Leopard 2A4 B-Type 추가 편성](WEST_GERMANY.md#leopard-2a4-b-type--추가-편성-설계) — 2A3 기본장갑 공유, FCS 차별화.
 
 ### 미국 (5종)
