@@ -14,6 +14,7 @@
 | 1989 대체역사 | [세계관](world/README.md) |
 | WIP·구형 수치·폐기 제안 | [이력](history/README.md) |
 | 항공기 비교 | [보조 색인](indexes/AIRCRAFT_1989.md) |
+| 1989 MBT 정면 KE 관통 비교 | [파생 매트릭스](indexes/FRONTAL_KE_MATRIX_1989.md) · 생성·정본 대조 `scripts/gen_frontal_ke_matrix.py` |
 
 ## 1989 자주대공포·대공 미사일 바로가기
 

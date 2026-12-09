@@ -3,6 +3,8 @@
 > 본편 1989년 전차 32종 검색 색인. 국가별 파일은 상세 방호력·HP 정본이며 이 색인은 탐색용 파생 표다. 미국 5 + 서독 6 + 소련 14 + 동독 7. [참고 원문 §9](https://github.com/0-FLANDRE-0/Tactical_Project/blob/82d75efe32e96ce44afb85ac149546129a1231cd/archive/tanks/README.md).
 
 - [1989년 32종 통합 상부장갑 및 ERA 상부 피복률](UPPER_ARMOR.md)
+- [계열별 실루엣 치수(산포 명중 모델용, 작성 중)](SILHOUETTE.md)
+- [정면 KE 관통 매트릭스(파생 색인)](../../../indexes/FRONTAL_KE_MATRIX_1989.md)
 - [1989년 96개 탄약 적재 프리셋](../../../presets/1989/README.md)
 - [후속 M1A2 (1992/1998)](../post-1989/M1A2_1992_1998.md) · [현대 Leopard 2A8](../modern/LEOPARD_2A8.md)
 
