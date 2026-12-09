@@ -4,6 +4,8 @@
 
 **참고 원문:** [모듈·승무원·탄약고 설계](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/combat/TEMPORARY_MODULE_CREW_AMMO_DESIGN_UPDATE_2026-11-12.md) · [관통·모듈 설계](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/combat/PENETRATION_DAMAGE_AND_VEHICLE_HP_CONCEPT_2026-11-07.md). **영구 모듈 손상/파괴는 도입하지 않는다. WIP18/20 시험값은 M1A2_1998 전용**이며 다른 차량에 자동 상속하지 않는다.
 
+> **우선순위 (2026-12-10 사용자 결정):** HTML 개발 중단에 따라 **이 문서의 범용 설계가 최우선**이다. 아래 WIP18/20은 과거 시험값을 보여 주는 **보조 참고**이며, 범용 설계와 다르면(예: WIP18의 한 피격당 한 범주 선택) 범용 설계를 따른다.
+
 > **WIP18 시험 구현:** 승무원 경·중상과 능률 저하, 무기·탄종·피격 7구역별 발생률/대상 분포를 포함한다([WIP18](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/docs/tasks/TACTICAL_WIP18_HIT_REACTIONS_AND_CREW_INJURIES.md)). 구체 확률·계수·전투 중 부상 유지 정책은 초기 시험값이며 일반 화재·치료/교체는 해당 범위 밖이다. [구현 참고](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/docs/reviews/WIP18_MERGE_REVIEW_2026-11-13.md).
 >
 > **차량별 설정:** WIP18 시험표·대상 분포·승무원 구성·능률/수명/회복 계수는 피격 차량 `M1A2_1998`의 전용 프로파일에 둔다. 공통 처리 코드만 공유하고 다른 차종에 수치나 4인 구성을 자동 상속하지 않는다. 같은 M829A2가 다른 차량을 맞혔다고 M1A2의 반응표를 쓰지 않는다. 다른 차종은 별도 검토·명시 설정 전까지 WIP18 신규 기능을 적용하지 않는다.

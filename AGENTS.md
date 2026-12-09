@@ -23,6 +23,7 @@ This repository concerns fictional gameplay, software architecture, rendering, U
 - Use current source under [src/](src/), tests under [tests/](tests/), and relevant task/release documents to verify implementation status. An archived design or instruction is not proof of implementation.
 - Distinguish approved, provisional, unresolved, and historical data. Keep the 1989 roster separate from later-era equipment. Do not invent, silently reconcile, or override approved game parameters.
 - Preserve archived prototypes and historical records unless explicitly asked to change them.
+- **Archive-first priority (maintainer decision, 2026-12-10):** HTML development is paused (a future engine, likely Unity, is under consideration). When an archive design document and an HTML WIP implementation (WIP08–WIP23 tasks, reviews, `src/` test values) differ, the archive design takes precedence. Treat WIP documents and code only as supporting reference for ideas and past test values; do not block or constrain new archive design on WIP conflicts, and do not port WIP vehicle-specific test values into general rules unless the maintainer adopts them.
 
 ## Development and verification
 
@@ -36,4 +37,4 @@ This repository concerns fictional gameplay, software architecture, rendering, U
 
 ## 한국어 요약
 
-TACTICAL은 상업 출시를 전제로 하지 않는 개인용 RTS 게임 개발·학습·테스트 프로젝트다. 1989년 대체역사 설정과 기존 RTS 게임에서 영감을 얻으며, 확률제·차량 HP·7구역 장갑을 중심으로 추상화된 게임 규칙을 구현한다. 실제 군사 작전이나 무기 개발, 실전 훈련을 목적으로 하지 않는다. 작업 시 정본의 확정·잠정·미정과 실제 코드 구현 상태를 구분하고, 기존 설계 및 회귀 검증을 보존한다. 1989 전차 장갑·ERA 또는 전차포 APFSDS 관통력을 바꾸면 `python3 scripts/gen_frontal_ke_matrix.py`를 실행해 정본 대조와 정면 KE 매트릭스 갱신을 하고, `[정본 불일치]`가 나오면 스크립트 안의 값을 정본에 맞춘 뒤 다시 실행해 매트릭스를 같은 커밋에 포함한다. 새 동률·경계(|Δ| ≤ 10)는 관리자에게 보고한다.
+TACTICAL은 상업 출시를 전제로 하지 않는 개인용 RTS 게임 개발·학습·테스트 프로젝트다. 1989년 대체역사 설정과 기존 RTS 게임에서 영감을 얻으며, 확률제·차량 HP·7구역 장갑을 중심으로 추상화된 게임 규칙을 구현한다. 실제 군사 작전이나 무기 개발, 실전 훈련을 목적으로 하지 않는다. 작업 시 정본의 확정·잠정·미정과 실제 코드 구현 상태를 구분하고, 기존 설계 및 회귀 검증을 보존한다. **HTML 개발은 당분간 중단(향후 유니티 검토)이며, 아카이브 설계가 최우선이다. WIP 문서·코드와 충돌하면 아카이브를 따르고 WIP는 보조 참고로만 쓴다(2026-12-10 관리자 결정).** 1989 전차 장갑·ERA 또는 전차포 APFSDS 관통력을 바꾸면 `python3 scripts/gen_frontal_ke_matrix.py`를 실행해 정본 대조와 정면 KE 매트릭스 갱신을 하고, `[정본 불일치]`가 나오면 스크립트 안의 값을 정본에 맞춘 뒤 다시 실행해 매트릭스를 같은 커밋에 포함한다. 새 동률·경계(|Δ| ≤ 10)는 관리자에게 보고한다.
