@@ -32,6 +32,7 @@
 | TOW, MILAN, Hellfire, BMP·Mi-24·소련 125mm 포발사 미사일, 현대 Spike LR/LR II | [미사일 카탈로그](ammunition/README.md) | 미사일 자체 성능은 미사일 문서가 우선, 차량은 발사대 호환만 참조 |
 | 1989 32×3 적재 프리셋 | [96개 정형 JSON](presets/1989/TANK_LOADOUTS_96.json) 및 [읽기용 표](presets/1989/README.md) | 원본 54개 공유 템플릿은 [보존본](presets/1989/SOURCE_TEMPLATES_54.md) |
 | 7구역/ERA·추가장갑·Anti-ERA·APS **계산 규칙** | [방호·APS](systems/README.md) | 각종 장갑 **작동 규칙**의 정본. 차량별 장갑 숫자는 해당 차량 항목 우선 |
+| **근접 비관통 피해(KE·HEAT)·동률 판정** | [근접 비관통 규칙](systems/combat/NEAR_NONPEN_DAMAGE.md) | 2026-12-09 사용자 확정 형태·범위, 시험값 k·A·발생 확률. 과거 mm 구간(0~5/5~10/10~15)을 대체. WIP15 전용 구현은 별도 |
 | 관통·피해·과관통·신관·기관포·모듈·잔해 | [전투 시스템](systems/combat/README.md) | 해당 시스템 계산식과 사용자 확정/미정 상태의 정본 |
 | 승무원·모듈·탄약고·누적 확률·모듈 회복·개인 스트레스·차량 사기 | [범용 피격 반응](systems/combat/MODULE_CREW_AMMO_INCIDENTS.md) | 2026-12-07 합의 방향 및 미정 수치·WIP 시험 범위 구분. 스트레스는 비전투 자연 감소 전용, 지원 직접 회복 금지. 보급 자원·비용은 보급 정본과 연계 |
 | **BMP-3 초기형 및 후속 시대 탄약** | [BMP-3 차량 및 100mm 고폭탄](vehicles/1989/ifv/BMP_3.md) · [9M117 계열](ammunition/missiles/9M117_FAMILY.md) · [3UBR11](ammunition/autocannon/3UBR11.md) | 기존 BMP-2 기관포 탄약 참조, 후속 시대 탄약 분리, 미정 무장별 제원 자동 상속 금지 |
