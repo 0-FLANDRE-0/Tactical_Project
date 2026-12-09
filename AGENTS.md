@@ -32,7 +32,8 @@ This repository concerns fictional gameplay, software architecture, rendering, U
 - Run relevant tests and report exact results, limitations, and any unverified behavior. Do not claim completion or performance gains without evidence.
 - Keep engine migration proposals separate from the current HTML implementation until the maintainer approves migration. Preserve the existing build and tests as a reference if migration proceeds.
 - Do not introduce external dependencies, change release artifacts, or alter canonical design values merely to complete an unrelated task.
+- After changing any 1989 MBT armor KE(CE), ERA/add-on values, or 1989 tank-gun APFSDS penetration, run `python3 scripts/gen_frontal_ke_matrix.py`. It first checks its copied values against the canonical md files and regenerates [the derived frontal KE matrix](archive/library/indexes/FRONTAL_KE_MATRIX_1989.md). If it prints `[정본 불일치]`, update the values inside the script to match the canonical files (never the reverse), rerun, and commit the regenerated matrix together with the data change. Review the tie/edge list in its section 5 and report new ties or |Δ| ≤ 10 edges to the maintainer.
 
 ## 한국어 요약
 
-TACTICAL은 상업 출시를 전제로 하지 않는 개인용 RTS 게임 개발·학습·테스트 프로젝트다. 1989년 대체역사 설정과 기존 RTS 게임에서 영감을 얻으며, 확률제·차량 HP·7구역 장갑을 중심으로 추상화된 게임 규칙을 구현한다. 실제 군사 작전이나 무기 개발, 실전 훈련을 목적으로 하지 않는다. 작업 시 정본의 확정·잠정·미정과 실제 코드 구현 상태를 구분하고, 기존 설계 및 회귀 검증을 보존한다.
+TACTICAL은 상업 출시를 전제로 하지 않는 개인용 RTS 게임 개발·학습·테스트 프로젝트다. 1989년 대체역사 설정과 기존 RTS 게임에서 영감을 얻으며, 확률제·차량 HP·7구역 장갑을 중심으로 추상화된 게임 규칙을 구현한다. 실제 군사 작전이나 무기 개발, 실전 훈련을 목적으로 하지 않는다. 작업 시 정본의 확정·잠정·미정과 실제 코드 구현 상태를 구분하고, 기존 설계 및 회귀 검증을 보존한다. 1989 전차 장갑·ERA 또는 전차포 APFSDS 관통력을 바꾸면 `python3 scripts/gen_frontal_ke_matrix.py`를 실행해 정본 대조와 정면 KE 매트릭스 갱신을 하고, `[정본 불일치]`가 나오면 스크립트 안의 값을 정본에 맞춘 뒤 다시 실행해 매트릭스를 같은 커밋에 포함한다. 새 동률·경계(|Δ| ≤ 10)는 관리자에게 보고한다.
