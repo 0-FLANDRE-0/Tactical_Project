@@ -106,6 +106,31 @@ MATCHUPS = [
 ]
 
 
+WEAK_SKIP = 0.70  # 시험값
+
+
+def center_pen_ratio(t, gc, ht, roof, W, tw, c, aim, sigma, k_aim, vis_lo, P):
+    """중앙 조준 시 명중탄 중 관통 기대 비율(기본 KE, ERA 초기 피복·고유 도탄 반영)."""
+    sv = math.sqrt(sigma ** 2 + (k_aim * (roof - vis_lo)) ** 2)
+    bx = band(-W / 2, W / 2, sigma)
+    tot = pen = 0.0
+    for name, a, b, ke, era, cov, ric in t["hull"]:
+        lo, hi = max(gc + (ht - gc) * a, c), gc + (ht - gc) * b
+        if hi <= lo:
+            continue
+        p = bx * band(lo - aim, hi - aim, sv)
+        add = ERA[era][1] if era in ERA else 0
+        pp = (1 - ric) * ((1 - cov / 100) * (P >= ke) + cov / 100 * (P >= ke + add))
+        tot += p
+        pen += p * pp
+    ke, era, cov = t["tur"]
+    p = band(-tw / 2, tw / 2, sigma) * band(max(ht, c) - aim, roof - aim, sv)
+    add = ERA[era][1] if era in ERA else ADDON_TUR.get(era, 0)
+    tot += p
+    pen += p * ((1 - cov / 100) * (P >= ke) + cov / 100 * (P >= ke + add))
+    return pen / tot if tot else 0.0
+
+
 def zones(tgt, sigma, cover, skill, P):
     """각 띠·포탑의 착탄 확률. cover: 0=개활지, 'half'=차체 절반, 'hull'=차체 차폐."""
     t = TARGETS[tgt]
@@ -126,7 +151,8 @@ def zones(tgt, sigma, cover, skill, P):
             cands.append(((1 - ric), -ke, (max(lo, c) + hi) / 2))
     if P >= t["tur"][0]:
         cands.append((1.0, -t["tur"][0], (max(ht, c) + roof) / 2))
-    if cands and shift > 0:
+    # 약점 조준 발동 조건(2026-12-10 확정): 중앙 조준 시 명중탄의 관통 비율이 WEAK_SKIP 이상이면 이동하지 않음
+    if cands and shift > 0 and center_pen_ratio(t, gc, ht, roof, W, tw, c, aim, sigma, k_aim, vis_lo, P) < WEAK_SKIP:
         best = max(cands)
         aim = aim + shift * (best[2] - aim)
     sv = math.sqrt(sigma ** 2 + (k_aim * (roof - vis_lo)) ** 2)
