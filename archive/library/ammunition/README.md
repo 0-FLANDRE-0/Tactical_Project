@@ -10,6 +10,7 @@
 | 미국 120mm (1989) | [M829·M829A1·M830](cannon/US_120.md) |
 | 서독 105mm | [DM13 APDS·DM23 APFSDS(M111)·DM33 APFSDS(M413) 및 기타 탄약](cannon/WEST_GERMANY_105.md) |
 | 서독 120mm (1989) | [DM13·DM23·DM23A1·DM33·DM33A1·DM43 및 HEAT-MP](cannon/WEST_GERMANY_120_1989.md) |
+| 영국 120mm (1989 / 후속 시대) | [L15A3/A4/A5·L23A1·L26·L27A1·L31A7 및 L34A2 후보](cannon/UK_120.md) |
 | 소련 125mm | [APFSDS 6종, HEAT·HE-FRAG·APERS](cannon/SOVIET_125.md) |
 | 소련 BMP-3 100mm | [2A70 고폭탄](../vehicles/1989/ifv/BMP_3.md#3-100mm-2a70-고폭탄) |
 | 동독 NVA 100/125mm | [NVA 탄약](cannon/NVA.md) |
