@@ -6,6 +6,11 @@
 - [1989년 96개 탄약 적재 프리셋](../../../presets/1989/README.md)
 - [후속 M1A2 (1992/1998)](../post-1989/M1A2_1992_1998.md) · [현대 Leopard 2A8](../modern/LEOPARD_2A8.md)
 
+## 추가 편성 설계 (기존 32종 집계 외)
+
+- [영국 MBT 추가 편성](UK.md) — 치프틴 4형식 및 챌린저 1 Mk.2/Mk.3 예정.
+- [Leopard 2A4 B-Type 추가 편성](WEST_GERMANY.md#leopard-2a4-b-type--추가-편성-설계) — 2A3 기본장갑 공유, FCS 차별화.
+
 ### 미국 (5종)
 
 | 전차 형식 | 최대 HP | 상세 제원 |
