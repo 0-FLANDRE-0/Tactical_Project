@@ -74,7 +74,7 @@ MATCHUPS = [
     ("DM33A1", "T-72B (1989)"), ("M829", "T-64B (1984)"), ("3BM26", "M1"),
 ]
 SIGMAS = [0.3, 0.6, 1.0]
-AIM_RULE = "ring"  # "ring": 포탑링 고정 / "visible": 차폐 시 보이는 부분 중앙 (미정, 비교용)
+AIM_RULE = "max"  # "max": max(포탑링, 보이는 부분 중앙) — 2026-12-10 확정 / "ring": 포탑링 고정 / "visible": 차폐 시 보이는 부분 중앙
 COVERS = [("개활지", 0.0), ("반차폐", None), ("차체 차폐", "hull")]  # None=차체 높이 절반
 
 
@@ -88,7 +88,11 @@ def geometry(t, sigma, cover):
         c = gc + (ht - gc) * 0.5
     else:
         c = 0.0
-    aim = ht if AIM_RULE == "ring" or c == 0.0 else (max(gc, c) + roof) / 2
+    vis_c = (max(gc, c) + roof) / 2
+    if AIM_RULE == "max":
+        aim = max(ht, vis_c)
+    else:
+        aim = ht if AIM_RULE == "ring" or c == 0.0 else vis_c
     bx = band(-W / 2, W / 2, sigma)
     pt = band(-tw / 2, tw / 2, sigma) * band(max(ht, c) - aim, roof - aim, sigma)
     if not USE_LFP:
