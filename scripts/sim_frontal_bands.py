@@ -26,8 +26,21 @@ CURVES = {
 NONPEN = dict(D=.05, k=30, A=.60, p=.50)
 ERA = {"K1": (8, 5), "K5": (15, 120)}  # APFSDS 피복 지점 소모 %p, 추가 KE
 
-# 숙련도: (조준 흔들림 비율 k_aim, 약점 쪽 이동 비율)
-SKILL = {"낮음": (0.35, 0.0), "보통": (0.25, 0.3), "높음": (0.15, 0.6)}
+# 포수 사격 능력치 곡선 (승무원 §5-A.1): (능력치, 약점 이동, k_aim)
+CURVE_PTS = [(0, 0, .42), (15, 0, .38), (30, .08, .34), (45, .18, .30), (60, .30, .26), (75, .45, .20), (90, .70, .13), (100, .88, .10)]
+
+
+def skill_params(v):
+    for (x0, s0, k0), (x1, s1, k1) in zip(CURVE_PTS, CURVE_PTS[1:]):
+        if x0 <= v <= x1:
+            t = (v - x0) / (x1 - x0)
+            return k0 + t * (k1 - k0), s0 + t * (s1 - s0)
+    return CURVE_PTS[-1][2], CURVE_PTS[-1][1]
+
+
+# 등급 대표값(각 등급 구간 중간쯤)
+GRADES = {"일반": 23, "전문": 53, "베테랑": 68, "정예": 83, "최정예": 95}
+SKILL = {g: skill_params(v) for g, v in GRADES.items()}
 
 
 def interp(x, xs, ys):
@@ -188,7 +201,7 @@ if __name__ == "__main__":
     for rnd, tgt in MATCHUPS:
         print(f"\n## {rnd} → {tgt}  (σ {SIG}m, 2km 정면)")
         for cover, cname in ((0, "개활지"), ("half", "반차폐")):
-            for sk in ("낮음", "보통", "높음"):
+            for sk in GRADES:
                 r = run(rnd, tgt, SIG, cover, sk, 4000, rng)
                 sh = " ".join(f"{k} {v*100:.0f}%" for k, v in r["share"].items())
                 ms = "-" if r["mean"] != r["mean"] else f"{r['mean']:.1f}"
