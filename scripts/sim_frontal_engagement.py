@@ -10,7 +10,8 @@
 - 근접 비관통: NEAR_NONPEN_DAMAGE.md (KE D=5%, k=30, A=60%, 사건 50%)
 - 강타 사건: MODULE_CREW_AMMO_INCIDENTS.md §8-A (HP 없음, 발생 횟수만 집계)
 정면 2km·0°, 경사 보정 없음.
-실행: python3 scripts/sim_frontal_engagement.py
+실행: python3 scripts/sim_frontal_engagement.py [--lfp] [--visible]
+  --lfp: 차체 하부 띠 구역 사용(하부 KE는 임시값), --visible: 차폐 시 보이는 부분 중앙 조준
 """
 import math
 import random
@@ -62,6 +63,12 @@ ROUNDS = {
     "3BM42": (400, 370, "125"), "3BM32": (430, 382, "125"), "3BM26": (375, 372, "125"),
     "M829A1": (555, 380, "120"), "M829": (430, 368, "120"), "DM33A1": (435, 366, "120"),
 }
+# 차체 하부(띠 구역): 표적별 하부 높이비(SILHOUETTE 측정), 하부 KE(임시값). ERA는 상부에만.
+LFP = {
+    "M1A1 HA": (.62, 250), "M1": (.62, 250), "Leopard 2A4 C": (.41, 250),
+    "T-80U (1989)": (.45, 200), "T-72B (1989)": (.46, 200), "T-64B (1984)": (.42, 200),
+}
+USE_LFP = False
 MATCHUPS = [
     ("3BM42", "M1A1 HA"), ("M829A1", "T-80U (1989)"), ("3BM32", "Leopard 2A4 C"),
     ("DM33A1", "T-72B (1989)"), ("M829", "T-64B (1984)"), ("3BM26", "M1"),
@@ -82,29 +89,39 @@ def geometry(t, sigma, cover):
     else:
         c = 0.0
     aim = ht if AIM_RULE == "ring" or c == 0.0 else (max(gc, c) + roof) / 2
-    ph = band(-W / 2, W / 2, sigma) * band(max(gc, c) - aim, ht - aim, sigma) if c < ht else 0.0
+    bx = band(-W / 2, W / 2, sigma)
     pt = band(-tw / 2, tw / 2, sigma) * band(max(ht, c) - aim, roof - aim, sigma)
-    return ph, pt
+    if not USE_LFP:
+        ph = bx * band(max(gc, c) - aim, ht - aim, sigma) if c < ht else 0.0
+        return 0.0, ph, pt
+    nose = gc + (ht - gc) * LFP_R
+    pl = bx * band(max(gc, c) - aim, nose - aim, sigma) if c < nose else 0.0
+    pu = bx * band(max(nose, c) - aim, ht - aim, sigma) if c < ht else 0.0
+    return pl, pu, pt
 
 
 def run(rnd, tgt, sigma, cover, trials, rng, cap=60):
     P, base, cal = ROUNDS[rnd]
     t = TARGETS[tgt]
     hp0, Rh, Rt, era, ch, ct = t[5:]
-    ph, pt = geometry(t, sigma, cover)
+    global LFP_R
+    LFP_R, lfp_ke = LFP.get(tgt, (0.0, 0))
+    pl, ph, pt = geometry(t, sigma, cover)
     kills = shots_sum = k10 = 0
-    pen_hits = hits = strike = 0
+    pen_hits = hits = strike = lfp_hits = 0
     dmg_total = 0.0
     for _ in range(trials):
         hp, cov = hp0, {"h": ch, "t": ct}
         for n in range(1, cap + 1):
             u = rng.random()
-            if u >= ph + pt:
+            if u >= pl + ph + pt:
                 continue
             hits += 1
-            z = "h" if u < ph else "t"
-            R = Rh if z == "h" else Rt
-            if era and rng.random() * 100 < cov[z]:
+            z = "l" if u < pl else ("h" if u < pl + ph else "t")
+            R = {"l": lfp_ke, "h": Rh, "t": Rt}[z]
+            if z == "l":
+                lfp_hits += 1
+            if era and z != "l" and rng.random() * 100 < cov[z]:
                 loss, add = ERA[era]
                 R += add
                 cov[z] = max(0, cov[z] - loss)
@@ -126,20 +143,28 @@ def run(rnd, tgt, sigma, cover, trials, rng, cap=60):
                 k10 += n <= 10
                 break
     return dict(
-        hit=ph + pt, hull_share=ph / (ph + pt) if ph + pt else 0,
+        hit=pl + ph + pt, hull_share=(pl + ph) / (pl + ph + pt) if pl + ph + pt else 0,
+        lfp_share=pl / (pl + ph + pt) if pl + ph + pt else 0,
         pen_per_hit=pen_hits / hits if hits else 0, strike_per_hit=strike / hits if hits else 0,
         k10=k10 / trials, mean_shots=(shots_sum / kills) if kills else float("nan"), kill=kills / trials,
     )
 
 
+LFP_R = 0.0
+
 if __name__ == "__main__":
+    import sys
+    if "--lfp" in sys.argv:
+        USE_LFP = True
+    if "--visible" in sys.argv:
+        AIM_RULE = "visible"
     rng = random.Random(1989)
     for rnd, tgt in MATCHUPS:
         print(f"\n## {rnd} → {tgt}")
-        print(f"{'σ':>5} {'차폐':<8}{'명중':>6}{'차체비':>7}{'관통/명중':>9}{'강타/명중':>9}{'10발내 격파':>10}{'평균 발사수':>10}")
+        print(f"{'σ':>5} {'차폐':<8}{'명중':>6}{'차체비':>7}{'하부비':>7}{'관통/명중':>9}{'강타/명중':>9}{'10발내 격파':>10}{'평균 발사수':>10}")
         for s in SIGMAS:
             for cname, c in COVERS:
                 r = run(rnd, tgt, s, c, 6000, rng)
                 ms = "  -" if r["mean_shots"] != r["mean_shots"] else f"{r['mean_shots']:.1f}"
-                print(f"{s:>5} {cname:<8}{r['hit']*100:5.0f}%{r['hull_share']*100:6.0f}%{r['pen_per_hit']*100:8.0f}%"
+                print(f"{s:>5} {cname:<8}{r['hit']*100:5.0f}%{r['hull_share']*100:6.0f}%{r['lfp_share']*100:6.0f}%{r['pen_per_hit']*100:8.0f}%"
                       f"{r['strike_per_hit']*100:8.0f}%{r['k10']*100:9.0f}%{ms:>10}")
