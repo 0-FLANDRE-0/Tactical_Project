@@ -4,6 +4,7 @@
 |---|---|---|
 | 7구역·Kontakt ERA | [피복률 소모](SEVEN_ZONE_AND_KONTAKT_ERA.md) | K1 +5(+380), K5 **+120(+460)** 전 피복 부위 통일; **소모량 AP 8/15, HEAT 20/25, HE·HEP 35/35%p**(K1/K5 순) |
 | **Relikt (렐릭트)** | [ERA 추가 방호력 규격](ANTI_ERA.md) | **KE +240/CE +560** 공통 확정, A2 18.6%·A3 47.6%; [T-90M(2026)](../../vehicles/tanks/modern/T-90M_2026.md) 장착·부위별 피복률·**소모량 12/25/32%p**(AP/HEAT/HE) 및 측면 이중층 **안 +200(+560)·밖 +20(+460) = +220(+1020)**(바깥층만 Anti-ERA) 확정, 타 차량·일반 규칙·나머지 탄종 대응 미정 |
+| **차체 전면 띠 구역** | [경사판·상부·하부 장갑](HULL_FRONT_BANDS.md) | **2026-12-10 사용자 확정**: 계열별 2~3분할, 에이브럼스·레오파르트 2 경사판 고유 도탄 85/75%, 치프틴 스틸브루 포탑링 띠 415(415). ERA 띠별 피복 미정, 코드 미구현 |
 | BDD·D-Tech | [독립 장갑 HP](NON_EXPLOSIVE_ADDON_ARMOR.md) | 고정 피복률, 잔존 하한 25/40% |
 | Stillbrew | [게임 내구도 프로필](NON_EXPLOSIVE_ADDON_ARMOR.md#stillbrew--chieftain-mk10mk11-게임-프로필) · [영국 차량 정본](../../vehicles/tanks/1989/UK.md) | Mk.10/11, 차체 650 HP·포탑 공유 1,000 HP, 하한 35%, 고정 피복률 |
 | 현대 2A8 모듈러 | [장갑 HP와 하한](LEOPARD_2A8_MODULAR_ARMOR.md) | 5부위 독립 HP, 하한 42.5% |

@@ -1,5 +1,7 @@
 # 소련 본편 전차 — TACTICAL 1989 정본
 
+> **2026-12-10 차체 전면 띠 구역:** 정면 차체 전면은 [경사판·상부·하부 띠 정본](../../../systems/armor/HULL_FRONT_BANDS.md)이 우선한다. 아래 차체 전면 단일값은 띠 표의 "기존 값" 참조용이다.
+
 > **게임 설계 정본.** 원본 [`archive/tanks/README.md`](https://github.com/0-FLANDRE-0/Tactical_Project/blob/82d75efe32e96ce44afb85ac149546129a1231cd/archive/tanks/README.md)의 §5와 §9-C 참고. 확정·잠정·미정 구분은 본문에 표시한다. 시스템 공통 방호 규칙은 [기존 전차 원본 §1](https://github.com/0-FLANDRE-0/Tactical_Project/blob/82d75efe32e96ce44afb85ac149546129a1231cd/archive/tanks/README.md) 참조.
 
 ## 5. 소련군 전차
