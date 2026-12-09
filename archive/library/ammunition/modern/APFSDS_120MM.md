@@ -270,7 +270,7 @@
 | **M829A3** | **74.8%** | **47.6%** | **26.2%** |
 | **M829A4** | **89.8%** | **62.5%** | **54.8%** |
 
-- 기본장갑이 아닌 피복 지점의 **ERA 추가 KE만** 감쇄한다. 다층 ERA에서는 **최외곽 한 층만** 감쇄하고 내부층은 정상 합산. T-14M 측면 Malakhit의 잔존 추가 KE는 각각 **255.20 / 197.12 / 128.48**; 일반 단층 +275 기준으로는 **269.50 / 202.95 / 124.30**. 상세 계산·잔존 계수 및 특수 규칙은 [Anti-ERA 시스템 정본](../../systems/armor/ANTI_ERA.md)과 [T-14M Malakhit 정본](../../systems/armor/T14M_MALAKHIT_ERA.md)을 따른다.
+- 기본장갑이 아닌 피복 지점의 **ERA 추가 KE만** 감쇄한다. 다층 ERA에서는 **최외곽 한 층만** 감쇄하고 내부층은 정상 합산. T-14M의 층별 추가 방호값은 차량 및 Malakhit 정본의 최신 값을 참조한다. 상세 계산·잔존 계수 및 특수 규칙은 [Anti-ERA 시스템 정본](../../systems/armor/ANTI_ERA.md)과 [T-14M Malakhit 정본](../../systems/armor/T14M_MALAKHIT_ERA.md)을 따른다.
 - KE·탄속 변화만으로 기본 HP 피해를 재산정하지 않는다. 서방 120mm 공통 피해 곡선은 [APFSDS 피해 곡선 정본](../../systems/combat/APFSDS_DAMAGE_CURVES.md)을 따른다.
 
 ## 미국 후속 120mm HEAT-MP — M830A1 (1994)
