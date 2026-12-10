@@ -1,5 +1,7 @@
 # TACTICAL 1989 — BMP-1·BMP-1P·BMP-2 IFV
 
+> **2026-12-10 차체 전면 2분할:** 차체 전면은 [IFV 2분할 정본](../../../systems/armor/HULL_FRONT_BANDS.md#3-a-ifv-차체-전면-2분할--2026-12-10-사용자-확정)이 우선한다. 아래 차체 전면 단일값은 대체되었다.
+
 > **2026-12-10 사용자 결정:** 이 문서에 기록된 **잠정·시험·후보·제안·채택 초안 수치는 전부 확정**한다. 수치가 없는 미정 항목(곡선·확률·규칙 세부)은 그대로 미정이다.
 
 > **게임 설계 정본.** 참고 원문: [원본 파일](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/vehicles/SOVIET_BMP_1_1P_2_SPEC_2026-11-13.md). 확정·잠정·미정 항목을 구분한다.
