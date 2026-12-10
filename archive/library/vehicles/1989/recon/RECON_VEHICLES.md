@@ -1,5 +1,7 @@
 # 1989년 APC·정찰장갑차 — TACTICAL 1989 — 정찰장갑차: BRDM-2, SpPz 2 Luchs, M3 Bradley, BRM-1K
 
+> **2026-12-10:** 정찰 고유 능력(정지 관측 보너스, 하차 관측 모드, BRM-1K 지상 감시 레이더, Luchs 은밀성, 야간 장비)은 [관측 정본 §4-F](../../../systems/observation/GROUND_OBSERVATION.md), 실루엣은 [실루엣 정본 E](../../tanks/SILHOUETTE.md), M3 내부 배치는 [내부 피해 §4-J](../../../systems/combat/INTERNAL_DAMAGE_LAYOUT.md).
+
 > **게임 설계 정본.** 참고 원문: [원본](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/vehicles/RECON_BRDM2_LUCHS_M3_BRM1K_2026-11-14.md). 확정·잠정·미정 항목을 구분한다.
 
 > **게임 설계 정본.** 기존 차량 데이터 재활용 방향을 포함한다. 실측 장갑 수치·검증된 1989년 각국 배치량이나 코드 구현 완료를 뜻하지 않는다.
