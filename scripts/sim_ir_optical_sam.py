@@ -16,7 +16,7 @@
 - 9M37 플레어 저항성은 범위 중간 25%. 명중률은 1km에서 상한 → 최대 사거리에서 하한으로 선형.
 - 헬기는 발사를 알아채면 표준 전체 사출(Mi-24 8발, AH-64 3발). 연기 있는 모터(9M37/M, MIM-72A/C) 발견 70%, 저연(E/G) 40%.
   플레어는 최고 효율 근처로 보고 시간효율 평균 0.9, 판정 시점 미사일–표적 거리 = 발사 거리 × 0.6.
-- 스트렐라 모드 선택: 야간 IR. 주간 CS ≥ 65면 광학, 아니면 IR 락 가능 시 IR, 아니면 CS ≥ 45면 광학, 그 외 발사 안 함.
+- 모드 선택(2026-12-10 사용자 결정): 가능한 모드별 예상 명중률(식별 표적의 IRCM·플레어 포함)을 계산해 높은 쪽. 예상 20% 미만이면 발사 안 함(시험값). 야간은 IR만.
 - 광학 명중률 곡선(정본 기준점 사이 보간): CS 100→95, 85→90, 75→85, 65→75, 55→45, 45→22, 35→10, 25→4, 0→0.
 실행: python3 scripts/sim_ir_optical_sam.py
 """
@@ -61,6 +61,27 @@ def m_aspect(ir):
     return max(.28, min(1.25, 1.25 - (ir - 10) * (.97 / 90)))
 
 
+MIN_EXPECT = 0.20
+
+
+def expect(msl, H, face, d, mode, c):
+    """조작수·AI가 발사 전에 계산하는 예상 명중률 (난수 없이 같은 규칙의 기댓값)."""
+    lock, res, att, (hmax, hmin), rmax, smoky, opt_ok = MSL[msl]
+    ir = H["ir"][face]
+    if mode == "IR":
+        ph = hmax + (hmin - hmax) * max(0, min(1, (d - 1) / (rmax - 1)))
+        p_ircm = .98 * min(1, H["ircm"] * .85 / ir) * (1 - att) if H["ircm"] else 0
+        dj = d * .6
+        pf = H["flare_ir"] * .9 * (1 - res) * m_aspect(ir) * (1 + .5 * (1 - ir * min(1, 2 / dj) / ir))
+    else:
+        ph = lin(c, *OPT)
+        p_ircm = 0
+        pf = H["flare_opt"] * .9
+    notice = .70 if smoky else .40
+    p_flare = notice * (1 - (1 - min(1, pf)) ** H["salvo"])
+    return (1 - p_ircm) * (1 - p_flare) * ph
+
+
 def one_shot(rng, msl, heli, face, d, weather, bg, night):
     """→ ('발사불가'|'IRCM'|'플레어'|'빗나감'|'명중', 모드)"""
     lock, res, att, (hmax, hmin), rmax, smoky, opt_ok = MSL[msl]
@@ -70,18 +91,16 @@ def one_shot(rng, msl, heli, face, d, weather, bg, night):
     ir = H["ir"][face]
     recv = ir * min(1.0, 2.0 / d)
     ir_ok = recv >= lock
-    mode = None
-    c = 0.0
-    if opt_ok and not night:
-        c = cs(d, weather, bg)
-        if c >= 65:
-            mode = "광학"
-        elif ir_ok:
-            mode = "IR"
-        elif c >= 45:
-            mode = "광학"
-    elif ir_ok:
-        mode = "IR"
+    # 모드 선택: 모드별 예상 명중률(식별된 표적의 IRCM·플레어 포함)이 높은 쪽, 최소 기대치 MIN_EXPECT
+    c = cs(d, weather, bg) if (opt_ok and not night) else 0.0
+    cand = {}
+    if ir_ok:
+        cand["IR"] = expect(msl, H, face, d, "IR", c)
+    if opt_ok and not night and c > 0:
+        cand["광학"] = expect(msl, H, face, d, "광학", c)
+    mode = max(cand, key=cand.get) if cand else None
+    if mode is not None and cand[mode] < MIN_EXPECT:
+        mode = None
     if mode is None:
         return "발사불가", "-"
     # IRCM
