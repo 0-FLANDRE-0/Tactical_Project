@@ -51,7 +51,12 @@ def ce_of(tgt, name):
     return c[name], name
 
 
-def ev_mbt(rnd, tgt, aspect):
+def heat_mult(r):
+    """시험 후보: HEAT 전차 상대 관통 후 배율 0.50 → r 30% 이상 0.75, 과관통 감쇄 없음."""
+    return .5 + .25 * min(1, r / .3)
+
+
+def ev_mbt(rnd, tgt, aspect, want="dmg"):
     kind, P, base, cal = ROUNDS[rnd]
     if aspect == 0:
         Z = [(f"차체 전면:{z[0]}" if z[0] != "포탑" else "포탑", z[1], z[2], z[3], z[4], z[5]) for z in S.zones(tgt, .5, 0, next(iter(S.SKILL)), 400)]
@@ -59,18 +64,16 @@ def ev_mbt(rnd, tgt, aspect):
     else:
         Z = SH.side_zones(tgt, .5, aspect, aspect)
     tot = sum(z[1] for z in Z)
-    ev = 0.0
+    ev = pen = 0.0
     for z in Z:
         name, p, Rke, era, cov, ric = z[:6]
         w = p / tot
         if kind == "KE":
-            R = Rke
-            if era == "K5":
-                R += 120 * (cov / 100)
-            if P <= R:
-                continue
-            r = (P - R) / P
-            ev += w * (1 - ric) * base * max(.65, S.interp(r, *S.CURVES[cal]))
+            for frac, R in (((1 - cov / 100), Rke), (cov / 100, Rke + 120)) if era == "K5" else ((1.0, Rke),):
+                if P > R:
+                    r = (P - R) / P
+                    pen += w * (1 - ric) * frac
+                    ev += w * (1 - ric) * frac * base * max(.65, S.interp(r, *S.CURVES[cal]))
         else:
             ce, key = ce_of(tgt, name)
             ang = Rke / max(1e-6, (Rke if aspect == 0 else Rke))  # 각도는 KE 쪽 배율과 같다고 근사
@@ -81,11 +84,11 @@ def ev_mbt(rnd, tgt, aspect):
                 ce = ce
             dud = GLACIS_HEAT.get(tgt, 0) if key == "경사판" else 0
             k5 = K5.get(tgt, {}).get(key, 0)
-            pen_noera = P > ce
-            pen_era = P > ce + 460
-            pp = (1 - k5) * pen_noera + k5 * pen_era
-            ev += w * (1 - dud) * pp * base * (1 if kind == "HEAT" else 1)
-    return ev
+            for frac, c in ((1 - k5, ce), (k5, ce + 460)):
+                if P > c:
+                    pen += w * (1 - dud) * frac
+                    ev += w * (1 - dud) * frac * base * heat_mult((P - c) / P)
+    return pen if want == "pen" else ev
 
 
 def ev_ifv(rnd, tgt, aspect):
@@ -101,20 +104,25 @@ def ev_ifv(rnd, tgt, aspect):
     return base * 1.30
 
 
+def choose(vals):
+    """사용자 방향(2026-12-10): 1순위 관통 확률, 피해는 부수. 관통 확률이 최고값의 90% 안이면 피해가 큰 쪽."""
+    top = max(v[0] for v in vals.values())
+    cands = {k: v for k, v in vals.items() if v[0] >= .9 * top and top > 0}
+    return max(cands, key=lambda k: cands[k][1]) if cands else max(vals, key=lambda k: vals[k][1])
+
+
 if __name__ == "__main__":
     pairs = [("M1A1 HA 사수", ["M829A1", "M830"]), ("레오2A4C 사수", ["DM33A1", "DM12A1"]), ("T-72B 사수", ["3BM42", "3BK29", "3OF26"])]
     for who, rs in pairs:
-        print(f"\n### {who} — 명중 1발 기대 HP 피해 (내부 피해 제외)")
+        print(f"\n### {who} — 명중 1발 관통 확률 (피해)")
         print("| 표적 · 방향 | " + " | ".join(rs) + " | 고를 탄 |")
         print("|---|" + "---:|" * len(rs) + "---|")
         foes = ["T-72B (1989)", "T-80U (1989)"] if who != "T-72B 사수" else ["M1A1 HA", "Leopard 2A4 C"]
         for tgt in foes:
             for asp, lab in ((0, "정면"), (90, "측면"), (180, "후면")):
-                v = [ev_mbt(r, tgt, asp) if ROUNDS[r][0] != "HE" else 0 for r in rs]
-                best = rs[max(range(len(rs)), key=lambda i: v[i])]
-                print(f"| {tgt} {lab} | " + " | ".join(f"{x:.0f}" for x in v) + f" | {best} |")
+                vals = {r: ((ev_mbt(r, tgt, asp, "pen"), ev_mbt(r, tgt, asp)) if ROUNDS[r][0] != "HE" else (0, 0)) for r in rs}
+                print(f"| {tgt} {lab} | " + " | ".join(f"{vals[r][0]*100:.0f}% ({vals[r][1]:.0f})" for r in rs) + f" | {choose(vals)} |")
         for tgt in IFV:
             for asp in ("정면", "측면"):
-                v = [ev_ifv(r, tgt, asp) for r in rs]
-                best = rs[max(range(len(rs)), key=lambda i: v[i])]
-                print(f"| {tgt} {asp} | " + " | ".join(f"{x:.0f}" for x in v) + f" | {best} |")
+                vals = {r: (1.0 if ev_ifv(r, tgt, asp) > 0 else 0.0, ev_ifv(r, tgt, asp)) for r in rs}
+                print(f"| {tgt} {asp} | " + " | ".join(f"{vals[r][0]*100:.0f}% ({vals[r][1]:.0f})" for r in rs) + f" | {choose(vals)} |")
