@@ -1,0 +1,341 @@
+#!/usr/bin/env python3
+"""1:1 전차 교전 중간 통합 시험 (게임 설계 검토용, 게임 코드 아님).
+
+2026-12-10까지 정한 규칙을 한 번에 묶어 본다:
+  관측(식별 3단계·채널 거리·노출) → 조준(협동 인계·흔들림) → 명중·띠·관통(sim_frontal_bands)
+  → HP·내부 피해(sim_internal_damage: 부상 점수·모듈 점수·탄약고) → 스트레스(증가·단계 효과·공황 발작)
+  → 사격 판단(무의미 사격 허용 발수)·장전(장전 곡선, 자동장전기).
+정본: GROUND_OBSERVATION.md, MODULE_CREW_AMMO_INCIDENTS.md(§4-A, §5-A, §8), INTERNAL_DAMAGE_LAYOUT.md, TWO_STAGE_HIT.md.
+
+시험용 가정(정본에 없음 — 결과 해석 시 주의):
+- 관측 단계 완료 시간 t = T0 × (0.5 + 1.5 × (거리/단계거리)²) ÷ 관측 속도, T0 탐지 4s·분류 3s·식별 4s. 단계 거리 밖이면 불가.
+- 사격은 '분류' 이상이면 가능. '탐지'만 된 표적(밤의 포구 화염 등)은 σ ×1.5로 사격 가능. 약점 조준·사격 판단은 '식별' 때만.
+- 첫 조준 3.0s, 이후 재조준 1.5s(표적 인계·사격통제·선회 배율 적용). 비행시간 생략(즉시 착탄). 수동 장전 5.98s, 자동장전 7.1s.
+- 정면 2km 정지 교전, 서로 정면을 향함, 내부 피해는 차체 전면/포탑 전면만.
+실행: python3 scripts/sim_duel.py
+"""
+import math
+import os
+import random
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import sim_frontal_bands as S  # noqa: E402
+import sim_internal_damage as I  # noqa: E402
+
+PTS = [0, 15, 30, 45, 60, 75, 90, 100]
+
+
+def curve(v, ys):
+    for i in range(len(PTS) - 1):
+        if PTS[i] <= v <= PTS[i + 1]:
+            t = (v - PTS[i]) / (PTS[i + 1] - PTS[i])
+            return ys[i] + t * (ys[i + 1] - ys[i])
+    return ys[-1]
+
+
+OBS_SPEED = [.70, .80, .90, 1.0, 1.10, 1.20, 1.40, 1.55]
+OBS_RANGE = [.85, .90, .95, 1.0, 1.04, 1.08, 1.15, 1.20]
+LOAD_T = [1.25, 1.18, 1.10, 1.0, .95, .90, .83, .78]
+HANDOFF = [1.20, 1.12, 1.05, 1.0, .95, .90, .80, .75]
+COOP_STRESS = [1.0, 1.0, .97, .94, .91, .88, .82, .78]
+MIND_INC = [1.35, 1.25, 1.12, 1.0, .90, .80, .62, .50]
+WASTE_ALLOW = {"신병": 4, "일반": 3, "숙련": 2, "전문": 1, "베테랑": 1, "정예": 0, "최정예": 0}
+GRADE_V = {"신병": 8, "일반": 23, "숙련": 38, "전문": 53, "베테랑": 68, "정예": 83, "최정예": 95}
+
+# 채널: (식별, 분류, 탐지 상한)
+CH = {"주간광학포수": (3000, 5000, 10000), "주간광학전차장": (2500, 4200, 10000),
+      "열상1": (2000, 3300, 4000), "미광증폭": (800, 1300, 1500), "능동적외선": (800, 1000, 1000),
+      "야간맨눈": (250, 420, 800)}
+
+TANKS = {
+    "M1A1 HA": dict(round="M829A1", fam="에이브럼스", auto=False, ap=25, night=("열상1", "야간맨눈")),
+    "T-80U (1989)": dict(round="3BM42", fam="소련 자동장전", auto=True, ap=21, night=("미광증폭", "능동적외선")),
+    "Leopard 2A4 C": dict(round="DM33A1", fam="레오파르트 2", auto=False, ap=26, night=("열상1", "야간맨눈")),
+    "T-72B (1989)": dict(round="3BM42", fam="소련 자동장전", auto=True, ap=20, night=("미광증폭", "능동적외선")),
+}
+I.ROUND_CLASS.setdefault("3BM42", "APFSDS-W")
+STRIKE_K = .9  # 강타 계수(전차포 APFSDS 시험 공통)
+
+
+def stress_stage(x):
+    return 4 if x >= 80 else 3 if x >= 60 else 2 if x >= 40 else 1 if x >= 20 else 0
+
+
+STAGE_SPEED = [1.0, 1.05, .90, .78, .60]
+STAGE_PREC = [1.0, .97, .90, .78, .60]
+INJ_EFF = {"정상": 1.0, "경상": .85, "중상": .65}
+MOD_SIGMA = {"정상": 1, "경미": 1.10, "중간": 1.25, "심각": 1.50, "기능상실": 99}
+FCS_T = {"정상": 1, "경미": 1.15, "중간": 1.35, "심각": 1.70, "기능상실": 2.0}
+FCS_S = {"정상": 1, "경미": 1.05, "중간": 1.15, "심각": 1.30, "기능상실": 1.6}
+TRAV = {"정상": 1, "경미": 1 / .85, "중간": 1 / .65, "심각": 1 / .40, "기능상실": 10}
+AL_T = {"정상": 1, "경미": 1.15, "중간": 1.40, "심각": 2.0, "기능상실": 4.0}
+OBS_M = {"정상": 1, "경미": .9, "중간": .75, "심각": .5, "기능상실": .25}
+
+
+class Tank:
+    def __init__(self, name, grade, cover, night):
+        self.name, self.d = name, TANKS[name]
+        self.grade, self.v = grade, GRADE_V[grade]
+        self.cover, self.night = cover, night
+        self.crew = I.CREWS[I.FAMILY[self.d["fam"]]["crew"]]
+        self.hp = S.TARGETS[name]["hp"]
+        self.ap = self.d["ap"]
+        self.stress = {m: 0.0 for m in self.crew}
+        self.inj = {}
+        self.mods = {}
+        self.dead = None
+        self.stage = 0          # 0 없음, 1 탐지, 2 분류, 3 식별 (상대에 대한 인식)
+        self.prog = 0.0
+        self.ready_t = 0.0      # 다음 행동 가능 시각
+        self.aimed_once = False
+        self.loaded = True
+        self.shake_peak, self.shake_t = 1.0, -99
+        self.panic_until = -1
+        self.waste = 0
+        self.hold = False
+        self.shots = 0
+        self.flash_t = -99
+        self.era_cov = None
+        self.aim_start = None
+
+    # 능력 배율
+    def eff(self, m, kind):
+        st = STAGE_SPEED if kind == "speed" else STAGE_PREC
+        return max(.3, st[stress_stage(self.stress.get(m, 0))] * INJ_EFF[I.inj_state(self.inj.get(m, 0))])
+
+    def mstate(self, k):
+        return I.mod_state(self.mods.get(k, 0))
+
+    def add_stress(self, amount, who=None, t=0):
+        coop = curve(self.v, COOP_STRESS)
+        for m in (who or self.crew):
+            k = curve(self.v, MIND_INC) * (coop if m != "전차장" else 1.0)
+            before = self.stress[m]
+            self.stress[m] = min(100, self.stress[m] + amount * k)
+            if m == "전차장" and before >= 80 and amount >= 8:
+                self.panic_until = t + 10
+
+    def shake(self, t):
+        if t - self.shake_t > 4:
+            return 1.0
+        dt = t - self.shake_t
+        return self.shake_peak if dt <= 1 else 1 + (self.shake_peak - 1) * (1 - (dt - 1) / 3)
+
+    def add_shake(self, t, k_mult):
+        add = k_mult * STRIKE_K * curve(self.v, MIND_INC)
+        cur = self.shake(t)
+        new = 1 + add
+        self.shake_peak = min(2.2, max(cur, new) + (.2 if cur > 1 else 0))
+        self.shake_t = t
+
+
+def channel_ranges(tk, foe, dist):
+    """관측 채널별 (식별, 분류, 탐지) — 노출·능력·모듈 반영, 최대값."""
+    if tk.night:
+        chans = [(tk.d["night"][0], "사격통제"), (tk.d["night"][1], "관측장비")]
+    else:
+        chans = [("주간광학포수", "사격통제"), ("주간광학전차장", "관측장비")]
+    expo = math.sqrt(.5) if foe.cover == "half" else 1.0
+    rr = curve(tk.v, OBS_RANGE)
+    best = [0, 0, 0]
+    for ch, mod in chans:
+        idn, cls, cap = CH[ch]
+        m = OBS_M[tk.mstate(mod)] * expo * rr
+        best = [max(best[0], min(idn * m, cap)), max(best[1], min(cls * m, cap)), max(best[2], min(idn / .3 * m, cap * expo))]
+    return best
+
+
+def observe(tk, foe, dist, t, dt):
+    if tk.stage >= 3:
+        return
+    idn, cls, det = channel_ranges(tk, foe, dist)
+    if foe.flash_t >= 0 and t - foe.flash_t <= 5:
+        if tk.night:
+            det = max(det, dist + 1)  # 야간 포구 화염: 상한 무시 탐지
+        else:
+            det *= 2
+    R = [det, cls, idn][tk.stage]
+    if dist > R:
+        return
+    T0 = [4, 3, 4][tk.stage]
+    spd = curve(tk.v, OBS_SPEED) * max(tk.eff("전차장", "speed"), tk.eff("포수", "speed"))
+    need = T0 * (.5 + 1.5 * (dist / R) ** 2) / spd
+    tk.prog += dt / need
+    if tk.prog >= 1:
+        tk.stage += 1
+        tk.prog = 0
+
+
+def fire(sh, tg, t, rng, log):
+    P, base, cal = S.ROUNDS[sh.d["round"]]
+    ident = sh.stage >= 3
+    # 사격 판단
+    if ident:
+        gc, roof, W, rh, rtw = S.TARGETS[tg.name]["sil"]
+        ht = gc + (roof - gc) * rh
+        c = {0: 0.0, "half": gc + (ht - gc) * .5}[0 if tg.cover == "open" else "half"]
+        k_aim, _ = S.skill_params(sh.v)
+        cpr = S.center_pen_ratio(S.TARGETS[tg.name], gc, ht, roof, W, W * rtw, c, max(ht, (max(gc, c) + roof) / 2), .5, k_aim, max(gc, c), P)
+        if cpr < .15:
+            allow = WASTE_ALLOW[sh.grade] + (1 if stress_stage(sh.stress["전차장"]) >= 3 else 0)
+            if sh.waste >= allow:
+                sh.hold = True
+                return
+            sh.waste += 1
+    sh.shots += 1
+    sh.ap -= 1
+    sh.flash_t = t
+    # σ
+    g_eff = sh.eff("포수", "prec")
+    sig = .5 / g_eff * MOD_SIGMA[sh.mstate("주포/약실")] * FCS_S[sh.mstate("사격통제")] * sh.shake(t)
+    if sh.stage < 2:
+        sig *= 1.5
+    sig = min(sig, .5 * 3.33)
+    k_aim, shift = S.skill_params(sh.v)
+    key = f"_d{round(k_aim,3)}_{round(shift if ident else 0,3)}"
+    S.SKILL[key] = (k_aim, shift if ident else 0.0)
+    Z = S.zones(tg.name, sig, 0 if tg.cover == "open" else "half", key, P)
+    if tg.era_cov is None:
+        tg.era_cov = {z[0]: z[4] for z in Z}
+    u = rng.random()
+    acc = 0.0
+    hit = None
+    for z in Z:
+        acc += z[1]
+        if u < acc:
+            hit = z
+            break
+    tg.add_stress(2, t=t)  # 근처 착탄 또는 피격 기본 +2
+    if hit is None:
+        log["miss"] += 1
+        return
+    name, _, R, era, _, ric = hit
+    if ric and rng.random() < ric:
+        log["ric"] += 1
+        return
+    if era and rng.random() * 100 < tg.era_cov.get(name, 0):
+        if era == "SB":
+            R += S.ADDON_TUR["SB"]
+        else:
+            loss, add = S.ERA[era]
+            R += add
+            tg.era_cov[name] = max(0, tg.era_cov[name] - loss)
+    face = "포탑 전면" if name == "포탑" else "차체 전면"
+    if P < R:
+        d = (R - P) / P
+        if d < S.NONPEN["D"]:
+            tg.add_stress(6, t=t)
+            tg.add_shake(t, .5)
+            if rng.random() < S.NONPEN["p"]:
+                tg.hp -= base * S.NONPEN["A"] * S.inv_sq(d, S.NONPEN["D"], S.NONPEN["k"])
+            log["near"] += 1
+        else:
+            tg.add_stress(4 * STRIKE_K, t=t)
+            tg.add_shake(t, .8)
+            log["strike"] += 1
+    else:
+        r = (P - R) / P
+        tg.hp -= base * S.interp(r, *S.CURVES[cal])
+        log["pen"] += 1
+        tg.add_stress(10, t=t)
+        tg.add_shake(t, .5)
+        before = {m: I.inj_state(tg.inj.get(m, 0)) for m in tg.crew}
+        mbefore = {k: I.mod_state(v) for k, v in tg.mods.items()}
+        ov = I.band_ammo(tg.d["fam"], name) if face == "차체 전면" else None
+        lt, se, mo, am = I.internal_roll(rng, tg.d["fam"], face, I.ROUND_CLASS[sh.d["round"]], r, ov, tg.inj, None, tg.mods)
+        for m in tg.crew:
+            a = I.inj_state(tg.inj.get(m, 0))
+            if a != before[m]:
+                tg.add_stress(20 if a == "중상" else 10, who=[m], t=t)
+                tg.add_stress(8 if a == "중상" else 4, who=[x for x in tg.crew if x != m], t=t)
+        for k, v in tg.mods.items():
+            a = I.mod_state(v)
+            if a != mbefore.get(k, "정상"):
+                tg.add_stress({"경미": 1, "중간": 3, "심각": 5, "기능상실": 8}[a], t=t)
+        if am == "치명":
+            tg.dead = "치명"
+            return
+        if am:
+            tg.add_stress(15, t=t)
+    if tg.hp <= 0:
+        tg.dead = "HP"
+
+
+def duel(a_name, a_grade, b_name, b_grade, rng, dist=2000, cover_a="open", cover_b="open", night=False, tmax=180):
+    A = Tank(a_name, a_grade, cover_a, night)
+    B = Tank(b_name, b_grade, cover_b, night)
+    logs = {id(A): dict(miss=0, ric=0, near=0, strike=0, pen=0), id(B): dict(miss=0, ric=0, near=0, strike=0, pen=0)}
+    t, dt = 0.0, .1
+    while t < tmax:
+        for tk, foe in ((A, B), (B, A)):
+            observe(tk, foe, dist, t, dt)
+        for tk, foe in ((A, B), (B, A)):
+            if tk.dead or foe.dead or tk.hold or tk.ap <= 0 or t < tk.ready_t or t < tk.panic_until:
+                continue
+            if tk.stage < 1 or (tk.stage < 2 and not (night and foe.flash_t >= 0)):
+                continue
+            if I.mod_state(tk.mods.get("주포/약실", 0)) == "기능상실":
+                continue
+            # 흔들림 중 사격 지연(σ 배율 1.2 이상이면 최대 4초 대기)
+            if tk.shake(t) > 1.2 and t - tk.shake_t < 4:
+                continue
+            spd = tk.eff("포수", "speed")
+            aim = (3.0 if not tk.aimed_once else 1.5) * curve(tk.v, HANDOFF) * FCS_T[tk.mstate("사격통제")] * \
+                (TRAV[tk.mstate("선회장치")] if not tk.aimed_once else 1) / spd
+            if tk.aim_start is None:
+                tk.aim_start = t
+            if t - tk.aim_start < aim:
+                continue
+            tk.aim_start = None
+            tk.aimed_once = True
+            fire(tk, foe, t, rng, logs[id(tk)])
+            if tk.auto:
+                rl = 7.1 * AL_T[tk.mstate("자동장전기")]
+            else:
+                rl = 5.98 * curve(tk.v, LOAD_T) / tk.eff("탄약수", "speed")
+            tk.ready_t = t + rl
+        if A.dead or B.dead or ((A.hold or A.ap <= 0) and (B.hold or B.ap <= 0)):
+            break
+        t += dt
+    return A, B, t, logs[id(A)], logs[id(B)]
+
+
+Tank.auto = property(lambda self: self.d["auto"])
+
+
+def run(label, a, ag, b, bg, N=1500, **kw):
+    rng = random.Random(1989)
+    wa = wb = draw = 0
+    ta = []
+    sa = sb = 0
+    holds = 0
+    panic = 0
+    for _ in range(N):
+        A, B, t, la, lb = duel(a, ag, b, bg, rng, **kw)
+        if B.dead and not A.dead:
+            wa += 1
+            ta.append(t)
+        elif A.dead and not B.dead:
+            wb += 1
+            ta.append(t)
+        else:
+            draw += 1
+        sa += A.shots
+        sb += B.shots
+        holds += A.hold or B.hold
+        panic += (A.panic_until > 0) or (B.panic_until > 0)
+    mt = sum(ta) / len(ta) if ta else float("nan")
+    print(f"| {label} | {wa/N*100:.0f}% | {wb/N*100:.0f}% | {draw/N*100:.0f}% | {mt:.0f}s | {sa/N:.1f} / {sb/N:.1f} | {holds/N*100:.0f}% | {panic/N*100:.0f}% |")
+
+
+if __name__ == "__main__":
+    print("| 시나리오 (A vs B, 2km 정면) | A 승 | B 승 | 무승부·보류 | 결착 시간 | 발사 A / B | 사격 보류 발생 | 공황 발작 발생 |")
+    print("|---|---:|---:|---:|---:|---:|---:|---:|")
+    run("주간 M1A1 HA vs T-80U(89), 전문 대 전문", "M1A1 HA", "전문", "T-80U (1989)", "전문")
+    run("야간 같은 대결", "M1A1 HA", "전문", "T-80U (1989)", "전문", night=True)
+    run("주간 M1A1 HA 신병 vs T-80U 최정예", "M1A1 HA", "신병", "T-80U (1989)", "최정예")
+    run("주간 M1A1 HA 최정예 vs T-80U 신병", "M1A1 HA", "최정예", "T-80U (1989)", "신병")
+    run("주간 Leo2A4C vs T-72B(89), 전문", "Leopard 2A4 C", "전문", "T-72B (1989)", "전문")
+    run("같은 대결, T-72B 반차폐", "Leopard 2A4 C", "전문", "T-72B (1989)", "전문", cover_b="half")
+    run("야간 Leo2A4C vs T-72B(89), 전문", "Leopard 2A4 C", "전문", "T-72B (1989)", "전문", night=True)
