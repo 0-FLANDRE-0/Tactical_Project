@@ -93,6 +93,8 @@ class Tank:
         self.inj = {}
         self.mods = {}
         self.dead = None
+        self.fire_t = None
+        self.fire_tries = 0
         self.stage = 0          # 0 없음, 1 탐지, 2 분류, 3 식별 (상대에 대한 인식)
         self.prog = 0.0
         self.ready_t = 0.0      # 다음 행동 가능 시각
@@ -277,8 +279,17 @@ def fire(sh, tg, t, rng, log):
         tg.add_shake(t, .5)
         before = {m: I.inj_state(tg.inj.get(m, 0)) for m in tg.crew}
         mbefore = {k: I.mod_state(v) for k, v in tg.mods.items()}
-        ov = I.band_ammo(tg.d["fam"], name.split(":")[-1]) if face == "차체 전면" else None
-        lt, se, mo, am = I.internal_roll(rng, tg.d["fam"], face, I.ROUND_CLASS[sh.d["round"]], r, ov, tg.inj, None, tg.mods)
+        seg = name.split(":")[-1] if ":" in name and not face.endswith("전면") else None
+        if seg == "앞부분":
+            seg = None
+        if seg and seg in I.SEG_INT.get(tg.d["fam"], {}):
+            lt, se, mo, am, fuel = I.internal_roll_seg(rng, tg.d["fam"], seg, I.ROUND_CLASS[sh.d["round"]], r, tg.inj, tg.mods)
+            if fuel and tg.fire_t is None:
+                tg.fire_t, tg.fire_tries = t, 0
+                log["fuel"] = log.get("fuel", 0) + 1
+        else:
+            ov = I.band_ammo(tg.d["fam"], name.split(":")[-1]) if face == "차체 전면" else None
+            lt, se, mo, am = I.internal_roll(rng, tg.d["fam"], face, I.ROUND_CLASS[sh.d["round"]], r, ov, tg.inj, None, tg.mods)
         for m in tg.crew:
             a = I.inj_state(tg.inj.get(m, 0))
             if a != before[m]:
@@ -317,6 +328,22 @@ def duel(a_name, a_grade, b_name, b_grade, rng, dist=2000, cover_a="open", cover
     while t < tmax:
         for tk, foe in ((A, B), (B, A)):
             observe(tk, foe, dist, t, dt)
+            # 연료 화재 (INTERNAL_DAMAGE_LAYOUT §4-G): 5초마다 번짐 → 아니면 소화
+            if tk.fire_t is not None and not tk.dead and t - tk.fire_t >= 5:
+                tk.fire_t = t
+                tk.hp -= 50
+                tk.add_stress(3, t=t)
+                tk.mods["엔진"] = min(100, tk.mods.get("엔진", 0) + 10)
+                if rng.random() < I.FUEL_FIRE_SPREAD[tk.d["fam"]]:
+                    tk.fire_t = None
+                    if rng.random() < I.FATAL_G[I.FUEL_FATAL[tk.d["fam"]]]:
+                        tk.dead = "치명"
+                elif rng.random() < (.70 if tk.fire_tries == 0 else .40):
+                    tk.fire_t = None
+                else:
+                    tk.fire_tries += 1
+                if tk.hp <= 0 and not tk.dead:
+                    tk.dead = "HP"
         for tk, foe in ((A, B), (B, A)):
             if tk.moving and not getattr(tk, "move_fire", False) and (tk.stage >= 2 or foe.first_shot_t is not None):  # 분류했거나 사격을 받으면 정지
                 if tk.halt_at is None:

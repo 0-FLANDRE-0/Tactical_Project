@@ -389,3 +389,66 @@ if __name__ == "__main__":
     part_a3(rng)
     part_b(rng)
     part_c(rng)
+
+
+# ── 측면 구간별 내부 피해 (2026-12-10 초안) + 관통 경로형 계통 ─────────────
+# 사용자 방향: 과관통은 HP 피해를 줄이되, 관통 경로에 있는 큰 계통(엔진·주행장치·자동장전기·연료·탄약)은
+# 과관통 영향을 거의 받지 않고 손상된다. 승무원·관측장비·사격통제·선회장치(파편형)만 기존 r 보정.
+PATH_MODS = {"엔진", "주행장치", "자동장전기"}
+FUEL_FIRE_SPREAD = {"에이브럼스": .03, "레오파르트 2": .10, "소련 자동장전": .25}
+FUEL_FATAL = {"에이브럼스": "중간", "레오파르트 2": "중간~높음", "소련 자동장전": "매우높음"}
+SEG_INT = {
+    "에이브럼스": {
+        "앞쪽": dict(crew={"조종수": "높음"}, mods={"주행장치": "중간"}, ammo=("낮음", "중간"), fuel="중간"),
+        "중앙": dict(crew={"전차장": "중간", "포수": "중간", "탄약수": "중간"}, mods={"선회장치": "중간", "주행장치": "낮음"}, ammo=("낮음", "중간"), fuel="낮음"),
+        "뒤쪽": dict(crew={}, mods={"엔진": "높음", "주행장치": "중간"}, ammo=("없음", "낮음"), fuel="중간"),
+        "버슬": dict(crew={"탄약수": "낮음"}, mods={}, ammo=("높음", "중간"), fuel="없음"),
+    },
+    "레오파르트 2": {
+        "앞쪽": dict(crew={"조종수": "높음"}, mods={"주행장치": "중간"}, ammo=("중간", "중간~높음"), fuel="낮음~중간"),
+        "중앙": dict(crew={"전차장": "중간", "포수": "중간", "탄약수": "중간"}, mods={"선회장치": "중간", "주행장치": "낮음"}, ammo=("낮음", "중간"), fuel="낮음"),
+        "뒤쪽": dict(crew={}, mods={"엔진": "높음", "주행장치": "중간"}, ammo=("없음", "낮음"), fuel="중간"),
+        "버슬": dict(crew={"탄약수": "낮음"}, mods={}, ammo=("중간", "중간~높음"), fuel="없음"),
+    },
+    "소련 자동장전": {
+        "앞쪽": dict(crew={"조종수": "높음"}, mods={"주행장치": "중간"}, ammo=("중간", "높음"), fuel="중간~높음"),
+        "중앙": dict(crew={"전차장": "중간이상", "포수": "중간이상"}, mods={"자동장전기": "높음", "선회장치": "중간"}, ammo=("높음", "매우높음"), fuel="중간"),
+        "뒤쪽": dict(crew={}, mods={"엔진": "높음", "주행장치": "중간"}, ammo=("없음", "낮음"), fuel="중간~높음"),
+    },
+}
+
+
+def rf_path(r):
+    """경로형: 한계 근처에서만 약하고 과관통 감쇄 없음."""
+    return .6 + .4 * r / .15 if r < .15 else 1.0
+
+
+def internal_roll_seg(rng, fam, seg, cls, r, pts=None, mpts=None):
+    """측면 구간 관통 1회. 반환: (경상, 중상, 모듈 수, 탄약 결과, 연료 화재 여부)"""
+    frag, ign = CLASS[cls]
+    rf, rp = r_factor(r), rf_path(r)
+    T = SEG_INT[fam][seg]
+    pts = {} if pts is None else pts
+    light = serious = 0
+    for m, g in T["crew"].items():
+        if rng.random() < CREW_G[g] * frag * rf:
+            before = inj_state(pts.get(m, 0))
+            pts[m] = min(INJ_CAP, pts.get(m, 0) + rng.uniform(*INJ_RANGE) * inj_mult(frag) * rf)
+            after = inj_state(pts[m])
+            if after != before:
+                serious += after == "중상"
+                light += after == "경상"
+    mods = 0
+    for name, g in T["mods"].items():
+        k = rp if name in PATH_MODS else rf
+        if rng.random() < MOD_G[g] * frag * k:
+            mods += 1
+            if mpts is not None:
+                mpts[name] = min(100, mpts.get(name, 0) + mod_add(rng, frag, k))
+    occ, fat = T["ammo"]
+    ammo = None
+    if rng.random() < AMMO_G[occ] * ign * rp:
+        ammo = "치명" if rng.random() < FATAL_G[fat] else ("화재" if rng.random() < FIRE_SHARE else "소실")
+    kef = .5 if cls.startswith("APFSDS") or cls == "APDS" else 1.0  # 디젤·JP-8은 KE에 잘 안 붙음
+    fuel = T["fuel"] != "없음" and rng.random() < AMMO_G[T["fuel"]] * ign * kef * rp
+    return light, serious, mods, ammo, fuel
