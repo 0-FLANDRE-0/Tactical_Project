@@ -50,12 +50,18 @@ CH = {"주간광학포수": (3000, 5000, 10000), "주간광학전차장": (2500,
       "야간맨눈": (250, 420, 800)}
 
 TANKS = {
-    "M1A1 HA": dict(round="M829A1", fam="에이브럼스", auto=False, ap=25, night=("열상1", "야간맨눈")),
-    "T-80U (1989)": dict(round="3BM42", fam="소련 자동장전", auto=True, ap=21, night=("열상소련", "미광증폭")),
-    "Leopard 2A4 C": dict(round="DM33A1", fam="레오파르트 2", auto=False, ap=26, night=("열상1", "야간맨눈")),
-    "T-72B (1989)": dict(round="3BM42", fam="소련 자동장전", auto=True, ap=20, night=("미광증폭", "능동적외선")),
+    "M1A1 HA": dict(round="M829A1", fam="에이브럼스", auto=False, ap=25, night=("열상1", "야간맨눈"), fcs=5, stab="독립", trav=40),
+    "T-80U (1989)": dict(round="3BM42", fam="소련 자동장전", auto=True, ap=21, night=("열상소련", "미광증폭"), fcs=4, stab="독립", trav=24),
+    "Leopard 2A4 C": dict(round="DM33A1", fam="레오파르트 2", auto=False, ap=26, night=("열상1", "야간맨눈"), fcs=5, stab="독립", trav=40),
+    "T-72B (1989)": dict(round="3BM42", fam="소련 자동장전", auto=True, ap=20, night=("미광증폭", "능동적외선"), fcs=3, stab="2축", trav=24),
 }
+# 전차포 조준 (GUN_LAYING_FCS.md, 2026-12-10 확정): 사통 단계 → (m/km, 표적 이동 배율, 조준 정착 s, 짧은 정지 정착 s)
+FCS_GEN = {1: (.40, 1.6, 4.0, 2.5), 2: (.32, 1.4, 3.0, 1.8), 3: (.28, 1.3, 2.5, 1.5), 4: (.25, 1.15, 2.0, 1.2), 5: (.22, 1.05, 1.5, .8)}
+STAB_M = {"없음": 3.5, "2축": 2.3, "독립": 1.6}
+MOVE_SKILL = [1.30, 1.20, 1.10, 1.0, .92, .85, .75, .70]
+USE_FCS = True
 I.ROUND_CLASS.setdefault("3BM42", "APFSDS-W")
+TRAV_SPD = {"정상": 1, "경미": .85, "중간": .65, "심각": .40, "기능상실": .10}
 STRIKE_K = .9  # 강타 계수(전차포 APFSDS 시험 공통)
 
 
@@ -197,7 +203,17 @@ def fire(sh, tg, t, rng, log):
     sh.flash_t = t
     # σ
     g_eff = sh.eff("포수", "prec")
-    sig = .5 / g_eff * MOD_SIGMA[sh.mstate("주포/약실")] * FCS_S[sh.mstate("사격통제")] * sh.shake(t)
+    if USE_FCS:
+        fbase, lead, _, _ = FCS_GEN[sh.d["fcs"]]
+        mk = curve(sh.v, MOVE_SKILL)
+        sig = sh.dist / 1000 * fbase / g_eff
+        if sh.moving:
+            sig *= 1 + (STAB_M[sh.d["stab"]] - 1) * mk
+        if tg.moving:
+            sig *= 1 + (lead - 1) * (1 + (mk - 1) * (.5 if sh.d["fcs"] >= 4 else 1.0))
+    else:
+        sig = .5 / g_eff
+    sig *= MOD_SIGMA[sh.mstate("주포/약실")] * FCS_S[sh.mstate("사격통제")] * sh.shake(t)
     if sh.stage < 2:
         sig *= 1.5
     sig = min(sig, .5 * 3.33)
@@ -272,9 +288,12 @@ def fire(sh, tg, t, rng, log):
 
 
 def duel(a_name, a_grade, b_name, b_grade, rng, dist=2000, cover_a="open", cover_b="open", night=False, tmax=180,
-         ambush_a=False, moving_b=False):
+         ambush_a=False, moving_b=False, move_fire_b=False, flank_b=0.0):
     A = Tank(a_name, a_grade, cover_a, night)
     B = Tank(b_name, b_grade, cover_b, night)
+    A.dist = B.dist = dist
+    B.flank = flank_b
+    B.move_fire = move_fire_b
     if ambush_a:
         A.cover, A.engine_off = "half", True
     if moving_b:
@@ -285,13 +304,13 @@ def duel(a_name, a_grade, b_name, b_grade, rng, dist=2000, cover_a="open", cover
         for tk, foe in ((A, B), (B, A)):
             observe(tk, foe, dist, t, dt)
         for tk, foe in ((A, B), (B, A)):
-            if tk.moving and (tk.stage >= 2 or foe.first_shot_t is not None):  # 분류했거나 사격을 받으면 정지
+            if tk.moving and not getattr(tk, "move_fire", False) and (tk.stage >= 2 or foe.first_shot_t is not None):  # 분류했거나 사격을 받으면 정지
                 if tk.halt_at is None:
-                    tk.halt_at = t + 2.0
+                    tk.halt_at = t + (FCS_GEN[tk.d["fcs"]][3] + .5 if USE_FCS else 2.0)
                 elif t >= tk.halt_at:
                     tk.moving = False
         for tk, foe in ((A, B), (B, A)):
-            if tk.moving:
+            if tk.moving and not getattr(tk, "move_fire", False):
                 continue
             if tk.dead or foe.dead or tk.hold or tk.ap <= 0 or t < tk.ready_t or t < tk.panic_until:
                 continue
@@ -303,8 +322,13 @@ def duel(a_name, a_grade, b_name, b_grade, rng, dist=2000, cover_a="open", cover
             if tk.shake(t) > 1.2 and t - tk.shake_t < 4:
                 continue
             spd = tk.eff("포수", "speed")
-            aim = (3.0 if not tk.aimed_once else 1.5) * curve(tk.v, HANDOFF) * FCS_T[tk.mstate("사격통제")] * \
-                (TRAV[tk.mstate("선회장치")] if not tk.aimed_once else 1) / spd
+            if USE_FCS:
+                settle = FCS_GEN[tk.d["fcs"]][2]
+                trav_t = getattr(tk, "flank", 0.0) / (tk.d["trav"] * TRAV_SPD[tk.mstate("선회장치")]) if not tk.aimed_once else 0
+                aim = trav_t + (settle if not tk.aimed_once else settle * .6) * curve(tk.v, HANDOFF) * FCS_T[tk.mstate("사격통제")] / spd
+            else:
+                aim = (3.0 if not tk.aimed_once else 1.5) * curve(tk.v, HANDOFF) * FCS_T[tk.mstate("사격통제")] * \
+                    (TRAV[tk.mstate("선회장치")] if not tk.aimed_once else 1) / spd
             if tk.aim_start is None:
                 tk.aim_start = t
             if t - tk.aim_start < aim:
@@ -360,6 +384,21 @@ if __name__ == "__main__":
     print("| 시나리오 (A vs B, 2km) | A 승 | B 승 | 무승부·보류 | A 선제 사격 | 결착 시간 | 발사 A / B | 사격 보류 | 공황 발작 |")
     print("|---|---:|---:|---:|---:|---:|---:|---:|---:|")
     E = ("전문", "전문")
+    if "fcs" in sys.argv:
+        for use in (False, True):
+            USE_FCS = use
+            tag = "새 조준식" if use else "기존 σ 0.5"
+            run(f"{tag} 주간 M1A1 HA vs T-80U(89) 정지", "M1A1 HA", E[0], "T-80U (1989)", E[1])
+            run(f"{tag} 주간 Leo2A4C vs T-72B(89) 정지", "Leopard 2A4 C", E[0], "T-72B (1989)", E[1])
+            run(f"{tag} 주간 M1A1 HA 매복 vs T-80U(89) 이동", "M1A1 HA", E[0], "T-80U (1989)", E[1], ambush_a=True, moving_b=True)
+            run(f"{tag} 주간 T-72B(89) 매복 vs Leo2A4C 이동", "T-72B (1989)", E[1], "Leopard 2A4 C", E[0], ambush_a=True, moving_b=True)
+        USE_FCS = True
+        run("기동전: T-72B(89) 정지 vs Leo2A4C 이동 사격", "T-72B (1989)", E[1], "Leopard 2A4 C", E[0], moving_b=True, move_fire_b=True)
+        run("기동전: Leo2A4C 정지 vs T-72B(89) 이동 사격", "Leopard 2A4 C", E[0], "T-72B (1989)", E[1], moving_b=True, move_fire_b=True)
+        run("기동전: M1A1 HA 정지 vs T-80U(89) 이동 사격", "M1A1 HA", E[0], "T-80U (1989)", E[1], moving_b=True, move_fire_b=True)
+        run("측면 90°: T-72B(89) 매복 vs Leo2A4C (선회 필요)", "T-72B (1989)", E[1], "Leopard 2A4 C", E[0], ambush_a=True, flank_b=90)
+        run("측면 90°: Leo2A4C 매복 vs T-72B(89) (선회 필요)", "Leopard 2A4 C", E[0], "T-72B (1989)", E[1], ambush_a=True, flank_b=90)
+        sys.exit()
     for night in (False, True):
         tag = "야간" if night else "주간"
         run(f"{tag} M1A1 HA vs T-80U(89), 둘 다 정지·개활지", "M1A1 HA", E[0], "T-80U (1989)", E[1], night=night)
