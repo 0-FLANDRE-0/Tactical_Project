@@ -1,5 +1,7 @@
 # TACTICAL 1989 — M113A2/A3·BTR-70/80 및 공통 기관총 기본탄
 
+> **2026-12-10:** 내부 배치·연료 화재·소화는 [내부 피해 배치 §4-I](../../../systems/combat/INTERNAL_DAMAGE_LAYOUT.md), 실루엣은 [실루엣 정본 D](../../tanks/SILHOUETTE.md). **M113A3 스폴라이너 완전.** 정면 세분화 없음.
+
 > **2026-12-10 사용자 결정:** 이 문서에 기록된 **잠정·시험·후보·제안·채택 초안 수치는 전부 확정**한다. 수치가 없는 미정 항목(곡선·확률·규칙 세부)은 그대로 미정이다.
 
 > **게임 설계 정본.** 참고 원문: [원본](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/vehicles/APC_M113_BTR_AND_MACHINEGUN_DESIGN_NOTES_2026-11-14.md). 확정·잠정·미정 항목을 구분한다.
