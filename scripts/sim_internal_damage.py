@@ -22,7 +22,19 @@ CREW_G = {"높음": .225, "중간이상": .15, "중간": .125, "중간이하": .
 MOD_G = {"높음": .40, "중간": .20, "낮음": .08}
 AMMO_G = {"없음": 0, "아주낮음": .03, "낮음": .08, "낮음~중간": .14, "중간": .20, "중간~높음": .28, "높음": .35, "확정": 1.0}
 FATAL_G = {"낮음": .15, "중간": .35, "중간~높음": .50, "높음": .60, "매우높음": .90}
-SERIOUS = .30          # 승무원 피해 중 중상 비율
+# 승무원 부상 점수 (2026-12-10 사용자 채택 구조, 수치는 시험값): 0~100, 겉으로는 단계
+INJ_LIGHT, INJ_SERIOUS, INJ_CAP = 25, 60, 100
+INJ_RANGE = (10, 75)   # 한 번 맞을 때 점수 = U(10,75) × 부상 세기 × r 보정
+
+
+def inj_mult(frag):
+    """부상 세기 = 0.7 + 0.4 × 파편 계수. 파편 계수는 '맞을 확률'에 주로 쓰고, 세기 차이는 완만하게."""
+    return .7 + .4 * frag
+EFF = {"정상": 1.0, "경상": .85, "중상": .65}  # 능력 배율(단계별)
+
+
+def inj_state(pts):
+    return "중상" if pts >= INJ_SERIOUS else "경상" if pts >= INJ_LIGHT else "정상"
 FIRE_SHARE = .50       # 치명 아닌 탄약 사건 중 화재(나머지는 소실)
 
 # ── 시험값: 탄종 계수 (파편, 점화) ─────────────────────────────
@@ -130,18 +142,26 @@ FAMILY = {
 FACES = ["차체 전면", "포탑 전면", "차체 우측", "포탑 우측", "차체 좌측", "포탑 좌측", "차체 후면", "포탑 후면"]
 
 
-def internal_roll(rng, fam, face, cls, r, ammo_override=None):
-    """한 번의 관통에 대한 세 계통 독립 판정. 반환: (경상수, 중상수, 모듈 피해 수, 탄약 결과)"""
+def internal_roll(rng, fam, face, cls, r, ammo_override=None, pts=None):
+    """한 번의 관통에 대한 세 계통 독립 판정.
+    pts: 승무원별 부상 점수 dict(누적, 갱신됨). None이면 이번 피격만 본다.
+    반환: (이번에 경상 이상이 된 수, 이번에 중상이 된 수, 모듈 피해 수, 탄약 결과)"""
     frag, ign = CLASS[cls]
     rf = r_factor(r)
     F = FAMILY[fam]
+    if pts is None:
+        pts = {}
     light = serious = 0
     for m, p in crew_weights(F["crew"], face).items():
         if rng.random() < p * frag * rf:
-            if rng.random() < SERIOUS:
-                serious += 1
-            else:
-                light += 1
+            before = inj_state(pts.get(m, 0))
+            pts[m] = min(INJ_CAP, pts.get(m, 0) + rng.uniform(*INJ_RANGE) * inj_mult(frag) * rf)
+            after = inj_state(pts[m])
+            if after != before:
+                if after == "중상":
+                    serious += 1
+                else:
+                    light += 1
     mods = sum(1 for g in MODS[mod_face(face)].values() if rng.random() < MOD_G[g] * frag * rf)
     occ, fat = ammo_override or F["ammo"][face]
     p = 1.0 if occ == "확정" else AMMO_G[occ] * ign * rf
@@ -185,6 +205,22 @@ def part_a(rng, N=20000):
         print(f"| {cls} | {out[0][0]*100:.0f}% | {out[0][1]*100:.1f}% | {out[1][0]*100:.0f}% | {out[1][1]*100:.1f}% | {out[2][0]*100:.0f}% |")
 
 
+def part_a3(rng, N=40000):
+    print("\n## A-3. 부상 점수 — 승무원 1명이 맞았을 때 한 번에 경상/중상이 될 확률 (r=20%), 경상 두 번 맞으면 중상 비율")
+    print("| 탄종 | 한 번에 경상 이상 | 한 번에 중상 | 두 번 맞은 뒤 중상 |")
+    print("|---|---:|---:|---:|")
+    for cls in ("APFSDS-W", "APDS", "HEAT", "ATGM", "HEP", "AC-AP", "AC-HEI"):
+        frag = CLASS[cls][0]
+        one_l = one_s = two_s = 0
+        for _ in range(N):
+            a = rng.uniform(*INJ_RANGE) * inj_mult(frag) * r_factor(.2)
+            b = rng.uniform(*INJ_RANGE) * inj_mult(frag) * r_factor(.2)
+            one_l += a >= INJ_LIGHT
+            one_s += a >= INJ_SERIOUS
+            two_s += min(INJ_CAP, a + b) >= INJ_SERIOUS
+        print(f"| {cls} | {one_l/N*100:.0f}% | {one_s/N*100:.0f}% | {two_s/N*100:.0f}% |")
+
+
 # ── B. 정면 교전에 붙이기 ───────────────────────────────────────
 TGT_FAMILY = {"M1A1 HA": "에이브럼스", "M1": "에이브럼스", "Leopard 2A4 C": "레오파르트 2",
               "T-80U (1989)": "소련 자동장전", "T-72B (1989)": "소련 자동장전", "T-64B (1984)": "소련 자동장전",
@@ -209,6 +245,7 @@ def duel(rnd, tgt, skill, trials, rng, cap=60):
     res = dict(kill=0, fatal=0, shots=0, pens=0, crew_l=0, crew_s=0, mods=0, fires=0, losses=0, shots_hp=0, kill_hp=0)
     for _ in range(trials):
         hp = hp0
+        pts = {}
         cov = {z[0]: z[4] for z in Z}
         dead_by = None
         hp_dead_at = None
@@ -244,7 +281,7 @@ def duel(rnd, tgt, skill, trials, rng, cap=60):
                 ov = band_ammo(fam, name) if face == "차체 전면" else None
                 if dead_by is None:
                     res["pens"] += 1
-                    lt, se, mo, am = internal_roll(rng, fam, face, cls, r, ov)
+                    lt, se, mo, am = internal_roll(rng, fam, face, cls, r, ov, pts)
                     res["crew_l"] += lt
                     res["crew_s"] += se
                     res["mods"] += mo
@@ -258,6 +295,8 @@ def duel(rnd, tgt, skill, trials, rng, cap=60):
                     dead_by = ("HP", n)
             if dead_by and hp_dead_at:
                 break
+        for m in CREWS[FAMILY[fam]["crew"]]:
+            res["st_" + inj_state(pts.get(m, 0))] = res.get("st_" + inj_state(pts.get(m, 0)), 0) + 1
         if hp_dead_at:
             res["kill_hp"] += 1
             res["shots_hp"] += hp_dead_at
@@ -270,7 +309,7 @@ def duel(rnd, tgt, skill, trials, rng, cap=60):
 
 def part_b(rng, T=4000):
     print("\n## B. 정면 2km 교전 (개활지, 포수 전문) — 내부 피해 포함")
-    print("| 사수 → 표적 | HP만 격파 발수 | 내부 포함 격파 발수 | 치명 사고로 끝난 비율 | 격파 전 관통 수 | 관통당 경상/중상 | 관통당 모듈 | 화재·소실(관통당) |")
+    print("| 사수 → 표적 | HP만 격파 발수 | 내부 포함 격파 발수 | 치명 사고로 끝난 비율 | 격파 전 관통 수 | 격파 시점 승무원 정상/경상/중상(명) | 관통당 모듈 | 화재·소실(관통당) |")
     print("|---|---:|---:|---:|---:|---:|---:|---:|")
     for rnd, tgt in S.MATCHUPS:
         x = duel(rnd, tgt, "전문", T, rng)
@@ -278,10 +317,11 @@ def part_b(rng, T=4000):
         p = x["pens"] or 1
         hp_ms = x["shots_hp"] / x["kill_hp"] if x["kill_hp"] else float("nan")
         print(f"| {rnd} → {tgt} | {hp_ms:.1f} | {x['shots']/k:.1f} | {x['fatal']/k*100:.0f}% | {x['pens']/k:.1f} | "
-              f"{x['crew_l']/p:.2f}/{x['crew_s']/p:.2f} | {x['mods']/p:.2f} | {x['fires']/p:.2f}/{x['losses']/p:.2f} |")
+              f"{x.get('st_정상',0)/T:.1f}/{x.get('st_경상',0)/T:.1f}/{x.get('st_중상',0)/T:.1f} | {x['mods']/p:.2f} | {x['fires']/p:.2f}/{x['losses']/p:.2f} |")
 
 
 if __name__ == "__main__":
     rng = random.Random(1989)
     part_a(rng)
+    part_a3(rng)
     part_b(rng)
