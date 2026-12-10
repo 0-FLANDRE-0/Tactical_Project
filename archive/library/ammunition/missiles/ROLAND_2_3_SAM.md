@@ -1,5 +1,7 @@
 # TACTICAL 1989 — Roland 2 / Roland 3 자주방공 미사일 정본
 
+> **2026-12-10:** 명중·유도 성공·근접신관 작동 1차 수치는 [방공 미사일 명중 판정](../../systems/air/RADAR_SEARCH_TRACKING.md) §4-E.
+
 > **게임 설계.** Roland 2/3 미사일의 **최대 사거리 6,300m/8,000m**, **CE 방호 관통·직접 파공 지표 30/35 (거리 무관)**, **정상 직격 기본 HP 피해 395/420**, **근접신관 작동 성공 시 기본 폭발 피해 155~295/180~325 HP**. **명중률·추적·신관 세부 확률과 작동반경은 아직 미정**. 실물 성능 실측이 아닌 TACTICAL 게임 설계, **코드 미구현**.
 
 **탑재 차량:** [Marder 기반 Roland 2, 525HP](../../vehicles/1989/air_defense/ROLAND_2_MARDER.md) · [공통 레이더 탐지/추적](../../systems/air/RADAR_SEARCH_TRACKING.md) · [9M311 무선지령유도·신관 피해 분기 기준](9M311_SAM.md) · [공중 피해 규칙](../../systems/combat/AIR_TARGET_DAMAGE.md).
