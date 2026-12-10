@@ -311,7 +311,7 @@ def fire(sh, tg, t, rng, log):
 
 
 def duel(a_name, a_grade, b_name, b_grade, rng, dist=2000, cover_a="open", cover_b="open", night=False, tmax=180,
-         ambush_a=False, moving_b=False, move_fire_b=False, flank_b=0.0, side_b=False, angle_b=0.0):
+         ambush_a=False, moving_b=False, move_fire_b=False, flank_b=0.0, side_b=False, angle_b=0.0, rear_b=0.0):
     A = Tank(a_name, a_grade, cover_a, night)
     B = Tank(b_name, b_grade, cover_b, night)
     A.dist = B.dist = dist
@@ -319,6 +319,9 @@ def duel(a_name, a_grade, b_name, b_grade, rng, dist=2000, cover_a="open", cover
     B.move_fire = move_fire_b
     if side_b:  # A가 B의 측면(90°)을 봄, B 포탑은 A 쪽으로 돌리기 전까지 90°
         B.phi, B.phit = 90.0, 90.0
+    if rear_b:  # A가 B의 후방(방위 rear_b)을 봄, B 포탑도 같은 방향 → 돌리기 전까지 후면이 보임
+        B.phi, B.phit = rear_b, rear_b
+        B.flank = rear_b
     if angle_b:  # B가 차체를 비스듬히 돌림(포탑은 A를 향함)
         B.phi, B.phit = angle_b, 0.0
     if ambush_a:
@@ -377,7 +380,7 @@ def duel(a_name, a_grade, b_name, b_grade, rng, dist=2000, cover_a="open", cover
             if t - tk.aim_start < aim:
                 continue
             tk.aim_start = None
-            if getattr(tk, "phi", 0) == 90.0 and not tk.aimed_once:
+            if getattr(tk, "phi", 0) >= 90.0 and not tk.aimed_once:
                 tk.phit = 0.0  # 포탑을 공격자 쪽으로 돌림 → 이제 포탑 정면이 보임
             tk.aimed_once = True
             if tk.first_shot_t is None:
@@ -429,6 +432,13 @@ if __name__ == "__main__":
     print("| 시나리오 (A vs B, 2km) | A 승 | B 승 | 무승부·보류 | A 선제 사격 | 결착 시간 | 발사 A / B | 사격 보류 | 공황 발작 |")
     print("|---|---:|---:|---:|---:|---:|---:|---:|---:|")
     E = ("전문", "전문")
+    if "rear" in sys.argv:
+        for ang in (180, 135):
+            run(f"후방 {ang}°: T-72B(89) 매복 vs Leo2A4C", "T-72B (1989)", E[1], "Leopard 2A4 C", E[0], ambush_a=True, rear_b=ang)
+            run(f"후방 {ang}°: Leo2A4C 매복 vs T-72B(89)", "Leopard 2A4 C", E[0], "T-72B (1989)", E[1], ambush_a=True, rear_b=ang)
+            run(f"후방 {ang}°: T-80U(89) 매복 vs M1A1 HA", "T-80U (1989)", E[1], "M1A1 HA", E[0], ambush_a=True, rear_b=ang)
+            run(f"후방 {ang}°: M1A1 HA 매복 vs T-80U(89)", "M1A1 HA", E[0], "T-80U (1989)", E[1], ambush_a=True, rear_b=ang)
+        sys.exit()
     if "side" in sys.argv:
         run("측면 90°: T-72B(89) 매복 vs Leo2A4C 측면 노출", "T-72B (1989)", E[1], "Leopard 2A4 C", E[0], ambush_a=True, flank_b=90, side_b=True)
         run("측면 90°: Leo2A4C 매복 vs T-72B(89) 측면 노출", "Leopard 2A4 C", E[0], "T-72B (1989)", E[1], ambush_a=True, flank_b=90, side_b=True)

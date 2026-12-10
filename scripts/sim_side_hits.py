@@ -22,6 +22,8 @@ SIDE = {  # 차체 측면 KE, 포탑 측면 KE, ERA 형식, 차체 측면 피복
     "T-72B (1989)": (75, 185, "K5", 45, 40),
     "T-80U (1989)": (75, 200, "K5", 50, 45),
 }
+# 후면 KE (정본): 차체 후면, 포탑 후면
+REAR = {"M1A1 HA": (40, 55), "Leopard 2A4 C": (35, 55), "T-72B (1989)": (40, 65), "T-80U (1989)": (40, 70)}
 # 2026-12-10 사용자 확정: 차체 측면 길이 방향 장갑 경계(차체 길이 앞에서 비율) → (앞 KE, 뒤 KE)
 HULL_SIDE_SPLIT = {"M1A1 HA": (.47, 90, 35), "Leopard 2A4 C": (.246, 80, 40)}
 # 소련 측면 ERA 피복 앞쪽 위주 (앞 / 중앙 / 뒤, 평균 보존)
@@ -60,6 +62,8 @@ def side_zones(tgt, sigma, phi, phit, sv=None):
     side_name = "우측" if phi >= 0 else "좌측"
     tside = "우측" if phit >= 0 else "좌측"
     a, at = abs(phi), abs(phit)
+    if a > 90 or at > 90:
+        return rear_zones(tgt, sigma, phi, phit, sv)
     hf, hs = W * math.cos(math.radians(a)), L * math.sin(math.radians(a))
     tf, ts = tw * math.cos(math.radians(at)), tl * math.sin(math.radians(at))
     cx = (hf + hs) / 2  # 차체 투영 가로 중앙 = 조준 가로
@@ -112,7 +116,73 @@ def side_zones(tgt, sigma, phi, phit, sv=None):
     return out
 
 
+def rear_zones(tgt, sigma, phi, phit, sv=None):
+    """방위 90° 초과: 측면(앞→뒤) + 후면. 포탑도 φt가 90° 넘으면 측면 + 후면(버슬 쪽)."""
+    t = TARGETS[tgt]
+    gc, roof, W, rh, rtw = t["sil"]
+    ht = gc + (roof - gc) * rh
+    tw = W * rtw
+    L = LENGTH[tgt]
+    tl = L * TUR_LEN[tgt]
+    sv = sv or sigma
+    side_name = "우측" if phi >= 0 else "좌측"
+    tside = "우측" if phit >= 0 else "좌측"
+    a, at = abs(phi), abs(phit)
+    hs, hr = L * math.sin(math.radians(a)), W * abs(math.cos(math.radians(a)))
+    cx = (hs + hr) / 2
+    aim_y = ht
+    hke, tke, era, hcov, tcov = SIDE[tgt]
+    rke, rtke = REAR[tgt]
+    th_s, th_r = abs(90 - a), 180 - a
+    fr, ce, re, bus = SEG[tgt]
+    split = HULL_SIDE_SPLIT.get(tgt)
+    out = []
+    x = 0.0
+    bounds = [0, fr, fr + ce, 1.0]
+    for k, seg in enumerate(("앞쪽", "중앙", "뒤쪽")):
+        a0, a1 = bounds[k], bounds[k + 1]
+        cuts = [a0, split[0], a1] if split and a0 < split[0] < a1 else [a0, a1]
+        for i in range(len(cuts) - 1):
+            mid = (cuts[i] + cuts[i + 1]) / 2
+            ke = (split[1] if mid < split[0] else split[2]) if split else hke
+            cov = ERA_SEG[tgt][k] if tgt in ERA_SEG else hcov
+            sub = seg if len(cuts) == 2 else seg + ("앞" if i == 0 else "뒤")
+            p = band(hs * cuts[i] - cx, hs * cuts[i + 1] - cx, sigma) * band(gc - aim_y, ht - aim_y, sv)
+            out.append((f"차체 {side_name}:{sub}", p, ke / lin(th_s, *ANG), era, cov, lin(th_s, *RIC), f"차체 {side_name}"))
+    p = band(hs - cx, hs + hr - cx, sigma) * band(gc - aim_y, ht - aim_y, sv)
+    out.append(("차체 후면", p, rke / lin(th_r, *ANG), None, 0, lin(th_r, *RIC), "차체 후면"))
+    # 포탑: 포탑링 중심에서, φt>90이면 측면(앞부분→버슬) + 후면
+    ring = hs * (fr + ce / 2)
+    if at > 90:
+        ts, tr = tl * math.sin(math.radians(at)), tw * abs(math.cos(math.radians(at)))
+        t0 = ring - ts * (1 - bus) / 2 - ts * bus / 2
+        xs = t0
+        for seg, r in (("앞부분", 1 - bus), ("버슬", bus)):
+            if r <= 0:
+                continue
+            w = ts * r
+            p = band(xs - cx, xs + w - cx, sigma) * band(ht - aim_y, roof - aim_y, sv)
+            out.append((f"포탑 {tside}:{seg}", p, tke / lin(abs(90 - at), *ANG), era, tcov, lin(abs(90 - at), *RIC), f"포탑 {tside}"))
+            xs += w
+        p = band(xs - cx, xs + tr - cx, sigma) * band(ht - aim_y, roof - aim_y, sv)
+        out.append(("포탑 후면", p, rtke / lin(180 - at, *ANG), None, 0, lin(180 - at, *RIC), "포탑 후면"))
+    else:  # 포탑을 이미 공격자 쪽으로 돌림 (정면이 보임)
+        tf = tw * math.cos(math.radians(at))
+        p = band(ring - tf / 2 - cx, ring + tf / 2 - cx, sigma) * band(ht - aim_y, roof - aim_y, sv)
+        out.append(("포탑 전면", p, t["tur"][0] / lin(at, *ANG), t["tur"][1], t["tur"][2], lin(at, *RIC), "포탑 전면"))
+    return out
+
+
 if __name__ == "__main__":
+    for tgt in LENGTH:
+        print(f"\n### {tgt} 후방 — σ 0.5, 포탑은 차체와 같은 방향")
+        print("| 방위 | 명중 | 차체 측면 | 차체 후면 | 포탑 측면 | 포탑 후면 |")
+        print("|---|---:|---:|---:|---:|---:|")
+        for phi in (120, 135, 150, 180):
+            Z = side_zones(tgt, .5, phi, phi)
+            tot = sum(z[1] for z in Z)
+            g = lambda f: sum(z[1] for z in Z if f(z[0])) / tot * 100
+            print(f"| {phi}° | {tot*100:.0f}% | {g(lambda n: n.startswith('차체 우') or n.startswith('차체 좌')):.0f}% | {g(lambda n: n == '차체 후면'):.0f}% | {g(lambda n: n.startswith('포탑 우') or n.startswith('포탑 좌')):.0f}% | {g(lambda n: n == '포탑 후면'):.0f}% |")
     for tgt in LENGTH:
         print(f"\n### {tgt} — σ 0.5, 포탑은 차체와 같은 방향")
         print("| 방위 | 명중 | 차체 전면 | 차체 측면 (앞/중/뒤) | 포탑 전면 | 포탑 측면 |")
