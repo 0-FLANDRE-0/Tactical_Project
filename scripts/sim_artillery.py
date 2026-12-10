@@ -182,7 +182,7 @@ if __name__ == "__main__" and "dpicm" in __import__("sys").argv:
 
 
 # ---- 포격 스트레스 (MODULE_CREW_AMMO_INCIDENTS §8-B 초안, 2026-12-11) ----
-ST_BASE = {"120mm 박격포": 3, "122mm 곡사포": 3, "152mm": 4, "155mm": 4, "203mm": 6, "122mm 로켓(BM-21)": 3}
+ST_BASE = {"120mm 박격포": 6.75, "122mm 곡사포": 6.75, "152mm": 9, "155mm": 9, "203mm": 13.5, "122mm 로켓(BM-21)": 6.75}  # 2.25배(사용자 확정)
 ST_CAP = 79   # 포격만으로는 동요(79)까지 — 공황은 관통·부상 같은 실제 피해가 있어야
 
 
@@ -203,8 +203,10 @@ def run_stress(mission, observed, N=2000, seed=11, buttoned=1.0):
                 for i, (vx, vy) in enumerate(pos):
                     r = math.hypot(bx - vx, by - vy)
                     near = 1.0 if r <= R50 else max(0.0, 1 - (r - R50) / (2 * R50))
+                    rocket = "로켓" in sh
+                    sur = 2 if ((not rocket and _s == 0) or (rocket and _g < guns * .25)) else 1  # 기습 ×2
                     if near > 0 and st[i] < ST_CAP:
-                        st[i] = min(ST_CAP, st[i] + ST_BASE[sh] * near * buttoned)
+                        st[i] = min(ST_CAP, st[i] + ST_BASE[sh] * near * buttoned * sur)
             if observed:
                 aim *= .6
         out.extend(st)
