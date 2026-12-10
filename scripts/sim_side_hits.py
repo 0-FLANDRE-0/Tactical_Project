@@ -88,7 +88,8 @@ def side_zones(tgt, sigma, phi, phit, sv=None):
             mid = (cuts[i] + cuts[i + 1]) / 2
             ke = (split[1] if mid < split[0] else split[2]) if split else hke
             cov = ERA_SEG[tgt][k] if tgt in ERA_SEG else hcov
-            pieces.append((seg, cuts[i], cuts[i + 1], ke, cov))
+            sub = seg if len(cuts) == 2 else seg + ("앞" if i == 0 else "뒤")
+            pieces.append((sub, cuts[i], cuts[i + 1], ke, cov))
     for seg, c0, c1, ke, cov in pieces:
         p = band(hf + hs * c0 - cx, hf + hs * c1 - cx, sigma) * band(gc - aim_y, ht - aim_y, sv)
         out.append((f"차체 {side_name}:{seg}", p, ke / lin(th_s, *ANG), era, cov, lin(th_s, *RIC), f"차체 {side_name}"))

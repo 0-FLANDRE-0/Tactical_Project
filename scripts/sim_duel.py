@@ -283,8 +283,9 @@ def fire(sh, tg, t, rng, log):
         seg = name.split(":")[-1] if ":" in name and not face.endswith("전면") else None
         if seg == "앞부분":
             seg = None
-        if seg and seg in I.SEG_INT.get(tg.d["fam"], {}):
-            lt, se, mo, am, fuel = I.internal_roll_seg(rng, tg.d["fam"], seg, I.ROUND_CLASS[sh.d["round"]], r, tg.inj, tg.mods)
+        if seg and seg[:2] in ("앞쪽", "중앙", "뒤쪽", "버슬") or seg in ("중앙앞", "중앙뒤"):
+            side = "우측" if "우측" in face else "좌측"
+            lt, se, mo, am, fuel = I.internal_roll_seg(rng, tg.d["fam"], seg, I.ROUND_CLASS[sh.d["round"]], r, tg.inj, tg.mods, side)
             if fuel and tg.fire_t is None:
                 tg.fire_t, tg.fire_tries = t, 0
                 log["fuel"] = log.get("fuel", 0) + 1

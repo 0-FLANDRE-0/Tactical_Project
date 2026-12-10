@@ -423,11 +423,21 @@ def rf_path(r):
     return .6 + .4 * r / .15 if r < .15 else 1.0
 
 
-def internal_roll_seg(rng, fam, seg, cls, r, pts=None, mpts=None):
-    """측면 구간 관통 1회. 반환: (경상, 중상, 모듈 수, 탄약 결과, 연료 화재 여부)"""
+# 한쪽 면만 다른 탄약 (2026-12-10 사용자): 에이브럼스 우측 중앙 뒤쪽 절반(격벽 — 치명 낮음), 레오2 우측 앞쪽
+SIDE_AMMO = {("에이브럼스", "우측", "중앙뒤"): ("중간", "낮음"), ("에이브럼스", "좌측", "중앙뒤"): ("없음", "낮음"),
+             ("에이브럼스", "우측", "중앙앞"): ("없음", "낮음"), ("에이브럼스", "좌측", "중앙앞"): ("없음", "낮음"),
+             ("레오파르트 2", "우측", "앞쪽"): ("중간~높음", "중간~높음"), ("레오파르트 2", "좌측", "앞쪽"): ("낮음", "중간")}
+
+
+def internal_roll_seg(rng, fam, seg, cls, r, pts=None, mpts=None, side=None):
+    """측면 구간 관통 1회. seg는 '앞쪽'·'중앙'·'중앙앞'·'중앙뒤'·'뒤쪽'·'버슬'. 반환: (경상, 중상, 모듈 수, 탄약 결과, 연료 화재 여부)"""
     frag, ign = CLASS[cls]
     rf, rp = r_factor(r), rf_path(r)
-    T = SEG_INT[fam][seg]
+    base = seg[:2] if seg.startswith(("앞쪽", "중앙", "뒤쪽")) else seg
+    base = {"앞쪽": "앞쪽", "중앙": "중앙", "뒤쪽": "뒤쪽"}.get(base, seg)
+    T = dict(SEG_INT[fam][base])
+    if (fam, side, seg) in SIDE_AMMO:
+        T["ammo"] = SIDE_AMMO[(fam, side, seg)]
     pts = {} if pts is None else pts
     light = serious = 0
     for m, g in T["crew"].items():
