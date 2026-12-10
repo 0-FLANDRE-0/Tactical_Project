@@ -13,7 +13,9 @@
 - 교전 이탈: 승무원 중상 2명 이상 또는 주포 기능상실 → 후진·연막 → 15초 뒤 전장 이탈(A안).
 - IFV 내부: INTERNAL_DAMAGE_LAYOUT §4-H 정면 칸을 단순화(차체 정면 → 엔진(기동 불능)·조종수, 포탑 정면 → 포탑 승무원·즉용탄).
 단순화(v1): 정면 교전만(측면 각도 무시), 스트레스·공황 생략(전문 등급 고정), 지형 기복 없음, 보병 없음, 포병 없음.
-승패: 공격 측 2대 이상이 방어선 300m 안 도달 → 공격 성공. 공격 측 전투 가능 30% 미만 → 방어 성공. 420초 제한.
+승패: 공격 측 2대 이상이 방어선 300m 안 도달 → 공격 성공. 공격 측 전투 가능 30% 미만 → 방어 성공. 420초 제한(v2 지형 시험은 600초).
+v2(지형): 능선(그 너머 20m 밖은 사각, 20m 안은 차체 은폐), 얕은 숲(시선 깊이 50m당 ×0.7, 150m 초과 차단, 숲 가장자리 표적 ×0.6, 숲 안 이동 ×0.5).
+  공격 측 전차는 능선 꼭대기에서 25초 엄호 사격 후 BMP와 함께 전진. 연막 모드: 없음 / 무조건 / 판단 규칙(SMOKE_OBSCURANTS §4-B).
 실행: python3 scripts/sim_platoon.py [N]
 """
 import math
@@ -109,6 +111,50 @@ def dist(a, b):
     return math.hypot(a.x - b.x, a.y - b.y)
 
 
+# 지형 (v2): 능선(가로선 y) + 얕은 숲(직사각형). GROUND_OBSERVATION §4-H 초안.
+TERRAIN = dict(ridges=[], forests=[])
+CREST = 20.0          # 능선 너머 이 거리 안이면 차체 은폐로 보임, 그 밖은 사각
+FOREST_K, FOREST_STEP, FOREST_BLOCK, EDGE_K = .7, 50.0, 150.0, .6
+
+
+def in_forest(u, pad=0.0):
+    return any(x0 - pad <= u.x <= x1 + pad and y0 - pad <= u.y <= y1 + pad for x0, x1, y0, y1 in TERRAIN["forests"])
+
+
+def forest_depth(a, b):
+    """a-b 선분이 숲 안을 지나는 길이(m) — 20분할 근사."""
+    if not TERRAIN["forests"]:
+        return 0.0
+    lo_x, hi_x, lo_y, hi_y = min(a.x, b.x), max(a.x, b.x), min(a.y, b.y), max(a.y, b.y)
+    if not any(x0 <= hi_x and x1 >= lo_x and y0 <= hi_y and y1 >= lo_y for x0, x1, y0, y1 in TERRAIN["forests"]):
+        return 0.0
+    n, inside = 20, 0
+    for i in range(n):
+        f = (i + .5) / n
+        x, y = a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f
+        if any(x0 <= x <= x1 and y0 <= y <= y1 for x0, x1, y0, y1 in TERRAIN["forests"]):
+            inside += 1
+    return dist(a, b) * inside / n
+
+
+def terrain_los(a, b):
+    """(가려짐, 거리 배율). 능선 반대편 CREST 밖이면 가려짐. 숲은 깊이 50m당 ×0.7, 150m 초과 차단, 표적이 숲 가장자리면 ×0.6."""
+    for yr in TERRAIN["ridges"]:
+        if (a.y - yr) * (b.y - yr) < 0 and abs(a.y - yr) > CREST and abs(b.y - yr) > CREST:
+            return True, 0.0
+    dep = forest_depth(a, b)
+    if dep > FOREST_BLOCK:
+        return True, 0.0
+    m = FOREST_K ** (dep / FOREST_STEP)
+    if in_forest(b, 20):
+        m *= EDGE_K
+    return False, m
+
+
+def on_crest(u):
+    return any(0 <= (u.y - yr) <= CREST for yr in TERRAIN["ridges"]) if u.side == "E" else False
+
+
 def ident_range(o, tg, sm):
     """관측자 o가 표적 tg를 볼 때의 식별 거리(None = 못 봄), 레이저 거리측정 가능 여부."""
     if sm == "적외선" or (sm == "일반" and not o.t["thermal"]):
@@ -121,6 +167,11 @@ def ident_range(o, tg, sm):
 def observe(o, tg, t, smokes, shared):
     sm = smoke_on_line(smokes, o, tg, t)
     Ir, _ = ident_range(o, tg, sm)
+    blk, tm = terrain_los(o, tg)
+    if blk:
+        Ir = None
+    elif Ir is not None:
+        Ir *= tm
     st, prog = o.stage.get(id(tg), (0, 0.0))
     if shared and st < 1:
         st, prog = 1, 0.0
@@ -240,11 +291,33 @@ def kill(tg, log, wpn):
         log["kill"][wpn] = log["kill"].get(wpn, 0) + 1
 
 
+SIDES = {}
+
+
 def check_retreat(u, t, smokes):
     if u.alive and u.retreat_t is None and (u.serious() >= 2 or I.mod_state(u.mods.get("주포/약실", 0)) == "기능상실"):
         u.retreat_t = t
         u.target = None
-        lay_smoke(u, t, smokes)
+        own, foes = SIDES.get(u.side, ([], []))
+        if SMOKE_MODE == "naive" or (SMOKE_MODE == "rule" and smoke_useful(u, own, foes, retreat=True)):
+            lay_smoke(u, t, smokes)
+
+
+SMOKE_MODE = "rule"   # none / naive / rule
+TMAX = 420
+
+
+def smoke_useful(u, own, foes, retreat=False):
+    """연막이 상대 눈을 자기 편보다 더 가리면 친다(SMOKE_OBSCURANTS §4-B)."""
+    kind = u.t["smoke"][0]
+    blind = lambda x: kind == "적외선" or not x.t["thermal"]  # noqa: E731
+    fo = [x for x in foes if x.alive]
+    ow = [x for x in own if x.alive]
+    be = sum(blind(x) for x in fo) / max(1, len(fo))
+    if retreat:
+        return be > 0 or any(getattr(x, "guiding", None) and x.t["atgm"]["beacon"] != "열" for x in fo if "atgm" in x.t)
+    bo = sum(blind(x) for x in ow) / max(1, len(ow))
+    return be > bo
 
 
 def lay_smoke(u, t, smokes):
@@ -256,22 +329,34 @@ def lay_smoke(u, t, smokes):
     smokes.append(dict(x=u.x, y=u.y + dy, w=w, kind=kind, t0=t + form, t1=t + form + dur))
 
 
-def battle(rng, pre_smoke=True, west_smoke=True, start=3000, n_t=4, n_b=3):
+def battle(rng, pre_smoke=True, west_smoke=True, start=3000, n_t=4, n_b=3, terrain=None, smoke_mode=None):
+    global SMOKE_MODE
+    TERRAIN.update(terrain or dict(ridges=[], forests=[]))
+    if smoke_mode:
+        SMOKE_MODE = smoke_mode
+    elif not pre_smoke:
+        SMOKE_MODE = "rule"
     W = [U("M1A1 HA", x, 0, "half") for x in (-300, -100, 100, 300)] + [U("M2A2", x, -50, "half") for x in (-200, 200)]
     E = [U("T-72B (1989)", -100 * (n_t - 1) + 200 * i, start, "open") for i in range(n_t)] + \
         [U("BMP-2", -100 * (n_b - 1) + 200 * i, start + 100, "open") for i in range(n_b)]
     allu = W + E
+    SIDES["W"], SIDES["E"] = (W, E), (E, W)
+    crest_hold = {}
     smokes, missiles = [], []
     log = dict(pen={}, kill={}, presmoke=False)
     pre_done = False
     t = 0.0
-    while t < 420:
+    while t < TMAX:
         # 사전 연막
-        if pre_smoke and not pre_done:  # 숲 가장자리에서 나오며 곧바로 차장
-            pre_done = log["presmoke"] = True
+        adv = not TERRAIN["ridges"] or all(not u.alive or u.y < TERRAIN["ridges"][0] - CREST or u.retreat_t is not None
+                                            for u in E) or (crest_hold.get("go") is not None and t >= crest_hold["go"]) \
+            or not any(u.alive and u.kind == "tank" and u.retreat_t is None for u in E)
+        if pre_smoke and not pre_done and (not TERRAIN["ridges"] or adv):  # 출현 직후, 능선이 있으면 능선을 넘는 순간
+            pre_done = True
             for u in E:
-                if u.alive:
+                if u.alive and (SMOKE_MODE == "naive" or (SMOKE_MODE == "rule" and smoke_useful(u, E, W))):
                     lay_smoke(u, t, smokes)
+                    log["presmoke"] = True
         if not west_smoke:
             for sm in smokes:
                 if sm["kind"] == "적외선":
@@ -295,9 +380,14 @@ def battle(rng, pre_smoke=True, west_smoke=True, start=3000, n_t=4, n_b=3):
                 u.y += 4 * DT
             elif u.immobile or t < u.halt_until or (u.kind == "ifv" and u.guiding):
                 u.moving = False
+            elif TERRAIN["ridges"] and not adv and u.y <= TERRAIN["ridges"][0] + (CREST * .5 if u.kind == "tank" else 60):
+                u.moving = False  # 전차는 능선 꼭대기(차체 은폐)에서 엄호, BMP는 능선 뒤 대기
+                if crest_hold.get("go") is None and u.kind == "tank":
+                    crest_hold["go"] = t + 25
             else:
                 u.moving = True
-                u.y -= 5 * DT
+                u.y -= 5 * DT * (.5 if in_forest(u) else 1.0)
+            u.cover = "half" if on_crest(u) else "open"
         for u in W:
             if u.alive and u.retreat_t is not None:
                 u.moving = True
@@ -321,6 +411,8 @@ def battle(rng, pre_smoke=True, west_smoke=True, start=3000, n_t=4, n_b=3):
                 k = smoke_on_line([sm], sh, tg, max(sm["t0"], m["t0"]))
                 if k and sm["t0"] < m["t_hit"] and not (k == "일반" and sh.t["thermal"] and sh.t["atgm"]["beacon"] == "열"):
                     lost = sm["t0"] if lost is None else min(lost, sm["t0"])
+            if terrain_los(sh, tg)[0]:
+                lost = m["t_hit"] - 1.0 if lost is None else lost
             a = sh.t["atgm"]
             sig = a["sig"] + .03 * m["d"] / 1000
             if tg.moving:
@@ -417,7 +509,7 @@ def fire_tank(rng, sh, vis, t, smokes, log):
     if t < sh.aim_t or sh.moving:
         return
     sm = smoke_on_line(smokes, sh, tg, t)
-    if sm == "적외선" or (sm == "일반" and not sh.t["thermal"]):
+    if sm == "적외선" or (sm == "일반" and not sh.t["thermal"]) or terrain_los(sh, tg)[0]:
         sh.aim_t = None
         return
     sh.aim_t, sh.last_target = None, tg
@@ -444,7 +536,7 @@ def fire_ifv(rng, sh, vis, t, smokes, missiles, log):
     tg = pick(sh, inr, lambda x: est_pen("ATGM", a["ce"], x) * (1.0 if x.kind == "tank" else .8)) if inr else None
     if sh.m_ready > 0 and sh.m_ammo > 0 and tg is not None and t >= sh.ready_t:
         sm = smoke_on_line(smokes, sh, tg, t)
-        if not (sm == "적외선" or (sm == "일반" and not sh.t["thermal"])):
+        if not (sm == "적외선" or (sm == "일반" and not sh.t["thermal"]) or terrain_los(sh, tg)[0]):
             d = dist(sh, tg)
             sh.m_ready -= 1
             sh.m_ammo -= 1
@@ -463,7 +555,7 @@ def fire_ifv(rng, sh, vis, t, smokes, missiles, log):
         if tg is None:
             return
         sm = smoke_on_line(smokes, sh, tg, t)
-        if sm == "적외선" or (sm == "일반" and not sh.t["thermal"]):
+        if sm == "적외선" or (sm == "일반" and not sh.t["thermal"]) or terrain_los(sh, tg)[0]:
             return
         d = dist(sh, tg)
         P = c["ke10"] + (c["ke2k"] - c["ke10"]) * min(1, d / 2000)
@@ -499,17 +591,27 @@ def summary(label, runs, **kw):
     print(f"| {label} | {rs} | {lossW/n:.2f} / {outW/n:.2f} | {lossE/n:.2f} / {outE/n:.2f} | {tt/n:.0f}초 | {ks} |", flush=True)
 
 
+RIDGE = dict(ridges=[1000.0], forests=[])
+RIDGE_FOREST = dict(ridges=[1000.0], forests=[(-450, -150, 300, 650), (150, 450, 200, 500)])
+
 if __name__ == "__main__":
     N = int(sys.argv[1]) if len(sys.argv) > 1 else 200
-    print("| 조건 | 결과 | 서방 격파 / 이탈 (6대 중) | 소련 격파 / 이탈 (7대 중) | 평균 시간 | 무기별 격파(회당) |")
-    print("|---|---|---|---|---|---|")
-    for st in (3000, 2000, 1500):
-        summary(f"{st}m에서 출현 · 사전 연막 없음", N, pre_smoke=False, start=st)
-        summary(f"{st}m에서 출현 · 소련 사전 연막", N, pre_smoke=True, start=st)
-    summary("1500m · 사전 연막 · 서방 자기 연막 없음", N, pre_smoke=True, west_smoke=False, start=1500)
-    print()
-    print("| 3:1 중대 공격 (T-72B 10 + BMP-2 9) | 결과 | 서방 격파 / 이탈 (6대 중) | 소련 격파 / 이탈 (19대 중) | 평균 시간 | 무기별 격파(회당) |")
-    print("|---|---|---|---|---|---|")
-    for st in (2000, 1500):
-        summary(f"{st}m에서 출현 · 사전 연막 없음", N // 2, pre_smoke=False, start=st, n_t=10, n_b=9)
-        summary(f"{st}m에서 출현 · 소련 사전 연막", N // 2, pre_smoke=True, start=st, n_t=10, n_b=9)
+    v1 = "v1" in sys.argv
+    if v1:
+        print("| 조건 | 결과 | 서방 격파 / 이탈 (6대 중) | 소련 격파 / 이탈 (7대 중) | 평균 시간 | 무기별 격파(회당) |")
+        print("|---|---|---|---|---|---|")
+        for st in (3000, 2000, 1500):
+            summary(f"{st}m에서 출현 · 사전 연막 없음", N, pre_smoke=False, start=st)
+            summary(f"{st}m에서 출현 · 소련 사전 연막", N, pre_smoke=True, start=st, smoke_mode="naive")
+        sys.exit()
+    globals()["TMAX"] = 600
+    for lab, nt, nb, n in (("소대 1:1 (T-72B 4 + BMP-2 3)", 4, 3, N), ("중대 3:1 (T-72B 10 + BMP-2 9)", 10, 9, N // 2)):
+        print(f"\n**{lab}** — 1,400m 출현(능선 400m 뒤), 능선 1,000m, 제한 600초")
+        print("| 지형 · 연막 | 결과 | 서방 격파 / 이탈 | 소련 격파 / 이탈 | 평균 시간 | 무기별 격파(회당) |")
+        print("|---|---|---|---|---|---|")
+        for tn, ter in (("평지", dict(ridges=[], forests=[])), ("능선", RIDGE), ("능선 + 얕은 숲", RIDGE_FOREST)):
+            for mode in ("none", "naive", "rule"):
+                if tn == "평지" and mode == "rule":
+                    continue
+                summary(f"{tn} · 연막 {dict(none='없음', naive='무조건', rule='판단 규칙')[mode]}", n,
+                        pre_smoke=mode != "none", smoke_mode=mode, start=1400, n_t=nt, n_b=nb, terrain=ter)
