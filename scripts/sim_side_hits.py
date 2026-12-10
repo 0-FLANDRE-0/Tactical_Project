@@ -22,6 +22,11 @@ SIDE = {  # 차체 측면 KE, 포탑 측면 KE, ERA 형식, 차체 측면 피복
     "T-72B (1989)": (75, 185, "K5", 45, 40),
     "T-80U (1989)": (75, 200, "K5", 50, 45),
 }
+# 측면 길이 구간 (모델 측정, 2026-12-10): 앞쪽 / 중앙(포탑링 2.2m) / 뒤쪽 비율, 포탑 버슬 비율(포탑 길이 대비)
+SEG = {"M1A1 HA": (.33, .28, .39, .29), "Leopard 2A4 C": (.30, .29, .41, .25),
+       "T-72B (1989)": (.29, .32, .39, 0.0), "T-80U (1989)": (.29, .32, .39, 0.0)}
+# 구간별 덮어쓰기 (KE, 피복) — 없으면 측면 기본값. 시험용 예시: T-72B(89)·T-80U(89) 측면 K5를 앞쪽 위주로 (평균 보존)
+SEG_OVR = {}
 ANG = ([0, 30, 60, 80, 90], [1.0, .84, .59, .20, .05])
 RIC = ([0, 78, 80, 81, 90], [0, 0, .5, 1.0, 1.0])
 
@@ -61,30 +66,47 @@ def side_zones(tgt, sigma, phi, phit, sv=None):
         p = band(0 - cx, hf - cx, sigma) * band(lo - aim_y, hi - aim_y, sv)
         rr = ric if ric > 0 else lin(th_f, *RIC)
         out.append((f"차체 전면:{name}", p, ke / lin(th_f, *ANG), era, cov, rr, "차체 전면"))
-    # 차체 측면 면 [hf, hf+hs]
+    # 차체 측면 면 [hf, hf+hs] — 앞쪽/중앙/뒤쪽 구간
     hke, tke, era, hcov, tcov = SIDE[tgt]
     th_s = 90 - a
-    p = band(hf - cx, hf + hs - cx, sigma) * band(gc - aim_y, ht - aim_y, sv)
-    out.append((f"차체 {side_name}", p, hke / lin(th_s, *ANG), era, hcov, lin(th_s, *RIC), f"차체 {side_name}"))
-    # 포탑: 차체 투영 중앙에 올림
-    t0 = cx - (tf + ts) / 2
+    fr, ce, re, bus = SEG[tgt]
+    x = hf
+    for seg, r in (("앞쪽", fr), ("중앙", ce), ("뒤쪽", re)):
+        w = hs * r
+        ke, cov = SEG_OVR.get((tgt, "차체", seg), (hke, hcov))
+        p = band(x - cx, x + w - cx, sigma) * band(gc - aim_y, ht - aim_y, sv)
+        out.append((f"차체 {side_name}:{seg}", p, ke / lin(th_s, *ANG), era, cov, lin(th_s, *RIC), f"차체 {side_name}"))
+        x += w
+    # 포탑: 포탑링 중심(차체 앞에서 fr + ce/2)에 올리고, 버슬만큼 뒤로 늘어남
+    ring = hf + hs * (fr + ce / 2)
+    t_front_part = tl * (1 - bus)
+    tz0 = ring - (t_front_part / 2) * math.sin(math.radians(at))
+    t0 = tz0 - tf if at < 90 else tz0
     p = band(t0 - cx, t0 + tf - cx, sigma) * band(ht - aim_y, roof - aim_y, sv)
     out.append(("포탑 전면", p, t["tur"][0] / lin(at, *ANG), t["tur"][1], t["tur"][2], lin(at, *RIC), "포탑 전면"))
-    p = band(t0 + tf - cx, t0 + tf + ts - cx, sigma) * band(ht - aim_y, roof - aim_y, sv)
-    out.append((f"포탑 {tside}", p, tke / lin(90 - at, *ANG), era, tcov, lin(90 - at, *RIC), f"포탑 {tside}"))
+    xs = t0 + tf
+    for seg, r in (("앞부분", 1 - bus), ("버슬", bus)):
+        if r <= 0:
+            continue
+        w = ts * r
+        ke, cov = SEG_OVR.get((tgt, "포탑", seg), (tke, tcov))
+        p = band(xs - cx, xs + w - cx, sigma) * band(ht - aim_y, roof - aim_y, sv)
+        out.append((f"포탑 {tside}:{seg}", p, ke / lin(90 - at, *ANG), era, cov, lin(90 - at, *RIC), f"포탑 {tside}"))
+        xs += w
     return out
 
 
 if __name__ == "__main__":
     for tgt in LENGTH:
         print(f"\n### {tgt} — σ 0.5, 포탑은 차체와 같은 방향")
-        print("| 방위 | 명중 | 차체 전면 | 차체 측면 | 포탑 전면 | 포탑 측면 |")
+        print("| 방위 | 명중 | 차체 전면 | 차체 측면 (앞/중/뒤) | 포탑 전면 | 포탑 측면 |")
         print("|---|---:|---:|---:|---:|---:|")
         for phi in (0, 30, 45, 60, 90):
             Z = side_zones(tgt, .5, phi, phi)
             tot = sum(z[1] for z in Z)
             hf = sum(z[1] for z in Z if z[0].startswith("차체 전면"))
             hs = sum(z[1] for z in Z if z[0].startswith("차체 우") or z[0].startswith("차체 좌"))
+            segs = {k: sum(z[1] for z in Z if z[0].endswith(":" + k)) for k in ("앞쪽", "중앙", "뒤쪽", "버슬")}
             tf = sum(z[1] for z in Z if z[0] == "포탑 전면")
             ts = tot - hf - hs - tf
-            print(f"| {phi}° | {tot*100:.0f}% | {hf/tot*100:.0f}% | {hs/tot*100:.0f}% | {tf/tot*100:.0f}% | {ts/tot*100:.0f}% |")
+            print(f"| {phi}° | {tot*100:.0f}% | {hf/tot*100:.0f}% | {hs/tot*100:.0f}% ({segs['앞쪽']/tot*100:.0f}/{segs['중앙']/tot*100:.0f}/{segs['뒤쪽']/tot*100:.0f}) | {tf/tot*100:.0f}% | {ts/tot*100:.0f}% (버슬 {segs['버슬']/tot*100:.0f}) |")
