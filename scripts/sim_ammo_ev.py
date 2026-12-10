@@ -56,13 +56,37 @@ def heat_mult(r):
     return .5 + .25 * min(1, r / .3)
 
 
-def ev_mbt(rnd, tgt, aspect, want="dmg"):
-    kind, P, base, cal = ROUNDS[rnd]
+# 2026-12-10 사용자: "HEAT가 APFSDS보다 탄속이 느리고 탄 분산이 약간 더 심한 느낌" — 초안 값
+VEL = {"M829A1": 1575, "M830": 1140, "DM33A1": 1650, "DM12A1": 1140, "3BM42": 1700, "3BK29": 915, "3OF26": 850}
+DISP = {"KE": 1.00, "HEAT": 1.10, "HE": 1.15}   # 탄 고유 분산 배율(σ)
+# 사수 전차: (FCS 단계 기본 σ m/km, 이동 표적 배율, 같은 전차의 APFSDS)
+SHOOTER = {"M1A1 HA 사수": (.22, 1.05, "M829A1"), "레오2A4C 사수": (.22, 1.05, "DM33A1"), "T-72B 사수": (.28, 1.30, "3BM42")}
+
+
+def sigma_for(who, rnd, km=2.0, moving=False):
+    """σ = km × FCS 기본 × 탄 분산 배율 × (이동 표적이면 1 + 리드 페널티 × 비행시간 비).
+    비행시간 비 = 같은 전차 APFSDS 탄속 / 이 탄 탄속 (리드 오차·표적 기동은 비행시간에 비례)."""
+    base, mv, ke = SHOOTER[who]
+    s = km * base * DISP[ROUNDS[rnd][0]]
+    if moving:
+        s *= 1 + (mv - 1) * VEL[ke] / VEL[rnd]
+    return s
+
+
+def zones_of(tgt, aspect, sigma):
     if aspect == 0:
-        Z = [(f"차체 전면:{z[0]}" if z[0] != "포탑" else "포탑", z[1], z[2], z[3], z[4], z[5]) for z in S.zones(tgt, .5, 0, next(iter(S.SKILL)), 400)]
-        Z = [(n, p, R, era, cov, ric, None) for n, p, R, era, cov, ric in Z]
-    else:
-        Z = SH.side_zones(tgt, .5, aspect, aspect)
+        Z = [(f"차체 전면:{z[0]}" if z[0] != "포탑" else "포탑", z[1], z[2], z[3], z[4], z[5]) for z in S.zones(tgt, sigma, 0, next(iter(S.SKILL)), 400)]
+        return [(n, p, R, era, cov, ric, None) for n, p, R, era, cov, ric in Z]
+    return SH.side_zones(tgt, sigma, aspect, aspect)
+
+
+def p_hit(tgt, aspect, sigma):
+    return sum(z[1] for z in zones_of(tgt, aspect, sigma))
+
+
+def ev_mbt(rnd, tgt, aspect, want="dmg", sigma=.5):
+    kind, P, base, cal = ROUNDS[rnd]
+    Z = zones_of(tgt, aspect, sigma)
     tot = sum(z[1] for z in Z)
     ev = pen = 0.0
     for z in Z:
@@ -112,6 +136,23 @@ def choose(vals):
 
 
 if __name__ == "__main__":
+    if sys.argv[1:] == ["hit"]:
+        pairs = [("M1A1 HA 사수", ["M829A1", "M830"]), ("레오2A4C 사수", ["DM33A1", "DM12A1"]), ("T-72B 사수", ["3BM42", "3BK29"])]
+        for mv in (False, True):
+            print(f"\n### 2km, 표적 {'이동' if mv else '정지'} — 명중 × 관통 = 점수 (피해)")
+            print("| 사수 | 표적 · 방향 | 탄별 명중/관통/점수 | 고를 탄 |\n|---|---|---|---|")
+            for who, rs in pairs:
+                foes = ["T-72B (1989)", "T-80U (1989)"] if who != "T-72B 사수" else ["M1A1 HA", "Leopard 2A4 C"]
+                for tgt in foes:
+                    for asp, lab in ((0, "정면"), (90, "측면"), (180, "후면")):
+                        vals, txt = {}, []
+                        for r in rs:
+                            sg = sigma_for(who, r, moving=mv)
+                            ph, pp = p_hit(tgt, asp, sg), ev_mbt(r, tgt, asp, "pen", sg)
+                            vals[r] = (ph * pp, ph * ev_mbt(r, tgt, asp, "dmg", sg))
+                            txt.append(f"{r} {ph*100:.0f}/{pp*100:.0f}/**{ph*pp*100:.0f}** ({vals[r][1]:.0f})")
+                        print(f"| {who} | {tgt} {lab} | " + " · ".join(txt) + f" | {choose(vals)} |")
+        sys.exit()
     pairs = [("M1A1 HA 사수", ["M829A1", "M830"]), ("레오2A4C 사수", ["DM33A1", "DM12A1"]), ("T-72B 사수", ["3BM42", "3BK29", "3OF26"])]
     for who, rs in pairs:
         print(f"\n### {who} — 명중 1발 관통 확률 (피해)")
