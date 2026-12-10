@@ -1,5 +1,7 @@
 # Leopard 2A8 — 현대 전차
 
+> **2026-12-10 스폴라이너:** 이 차량은 **스폴라이너 완전** 단계다. 관통 후 승무원·부상 세기·모듈 피해를 줄이고 탄약 점화는 그대로다. HEP 스폴 성공 확률도 줄인다. 수치는 [내부 피해 배치 §4-F](../../../systems/combat/INTERNAL_DAMAGE_LAYOUT.md) 시험값.
+
 > **현대 전차 Leopard 2A8 게임 설계 정본.** [원본 전차 아카이브](https://github.com/0-FLANDRE-0/Tactical_Project/blob/82d75efe32e96ce44afb85ac149546129a1231cd/archive/tanks/README.md) 참고. 차량 HP 1,450, 7구역 기본/모듈러 증가장갑, 5부위 독립 HP, Trophy HV 좌우 독립. 적재량과 상세 APS 판정 미정. 실행 코드 미구현, 1989년 프리셋과 별도.
 
 ## 10. 현대 전차 별도 확장 — Leopard 2A8
