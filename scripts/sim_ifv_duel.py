@@ -21,8 +21,19 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import sim_frontal_bands as S  # noqa: E402
 import sim_internal_damage as I  # noqa: E402
 
-S.CURVES["AC"] = ([0, .08, .30, .50, .70, .85], [.70, 1.0, 1.0, .60, .35, .20])
-LIGHT_R = ([0, .08, .30, .50, .70, .85], [.70, 1.0, 1.0, .60, .35, .20])  # 경장갑 내부 r 보정
+# 2026-12-10 2차: 평탄 구간 r 45%까지 연장(사용자), 나머지 기준점은 같은 폭만큼 뒤로
+S.CURVES["AC"] = ([0, .08, .45, .60, .75, .90], [.70, 1.0, 1.0, .60, .35, .20])
+LIGHT_R = S.CURVES["AC"]  # 경장갑 내부 r 보정(같은 모양)
+# 전차포 KE의 경장갑 상대 규칙(2026-12-10 2차 시험값): 과관통 하한 0.70, 경장갑 피해 배율 ×1.4, 내부 r 보정 하한 0.70
+TANK_LIGHT_FLOOR, TANK_LIGHT_MULT = .70, 1.4
+
+
+def thick_mult(R):
+    """파편 계수 두께 배율(2026-12-10 2차 시험값): 맞은 장갑 KE 20 이하 0.5 → 80 이상 1.0 선형."""
+    return max(.5, min(1.0, .5 + .5 * (R - 20) / 60))
+
+
+I.CLASS["AC-AP"] = (.60, .15)  # 기본 파편 0.2 → 0.6 (두께 배율과 곱해 경장갑 0.3~0.6)
 
 # 실루엣(지상고, 포탑 지붕, 차체 폭, 차체높이비, 포탑폭비), HP, 차체 띠, 포탑(KE, ERA, 피복)
 IFV = {
@@ -65,10 +76,13 @@ def interp(x, xs, ys):
     return S.interp(x, xs, ys)
 
 
-def ifv_internal(rng, tgt, face, cls, r, st):
+def ifv_internal(rng, tgt, face, cls, r, st, R=50):
     """IFV 내부 판정(§4-H 엔진 전방형). st: 상태 dict(부상 점수, 모듈 점수, 결과 카운트)."""
     frag, ign = I.CLASS[cls]
+    frag *= thick_mult(R)
     rf = interp(r, *LIGHT_R)
+    if not cls.startswith("AC"):
+        rf = max(rf, TANK_LIGHT_FLOOR)
     L = I.SPALL[IFV[tgt].get("liner")]
     G = I.CREW_G
     if face == "차체 전면":
@@ -154,8 +168,11 @@ def shoot(sh, tg, d, rng):
             continue
         sh.pens += 1
         r = (P - R) / P
-        tg.hp -= g[2] * S.interp(r, *S.CURVES[g[3]])
-        if ifv_internal(rng, tg.veh, face, g[6], r, tg.st) == "치명":
+        mult = S.interp(r, *S.CURVES[g[3]])
+        if g[3] != "AC":
+            mult = max(mult, TANK_LIGHT_FLOOR) * TANK_LIGHT_MULT
+        tg.hp -= g[2] * mult
+        if ifv_internal(rng, tg.veh, face, g[6], r, tg.st, R) == "치명":
             tg.dead = "치명"
             return
         if tg.hp <= 0:
@@ -239,3 +256,14 @@ if __name__ == "__main__":
         shots.append(n)
         inj.append(sum(1 for k, v in T.st["inj"].items() if I.inj_state(v) != "정상"))
     print(f"M829A1 → BMP-2 (2km 정면): 격파까지 평균 {sum(shots)/len(shots):.2f}발, 격파 시점 부상자(승무원+보병) 평균 {sum(inj)/len(inj):.2f}명")
+    # 관통 1발 격파 비율
+    rng = random.Random(9)
+    one = 0
+    for _ in range(4000):
+        T = Unit("BMP-2", "3UBR6", E)
+        sh = Unit("M2A1", "M829A1", E)
+        while not T.dead and sh.pens == 0 and sh.fired < 30:
+            shoot(sh, T, 2000, rng)
+        if sh.pens == 1 and T.dead:
+            one += 1
+    print(f"M829A1 → BMP-2: 첫 관통으로 격파되는 비율 {one/4000*100:.0f}%")
