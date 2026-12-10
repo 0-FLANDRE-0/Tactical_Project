@@ -13,13 +13,29 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import sim_frontal_engagement as F  # noqa: E402
 
-GEN = {1: (.40, 1.6, 4.0, 2.5), 2: (.28, 1.3, 2.5, 1.5), 3: (.22, 1.1, 1.5, .8)}
-STAB = {"없음": 3.0, "2축": 1.8, "독립": 1.25}
+# 사통 5단계 (2026-12-10 사용자: 서방 고도화 사통은 리드까지 자동) — 기본값 m/km, 표적 이동 배율, 조준 정착, 짧은 정지 정착
+GEN = {1: (.40, 1.6, 4.0, 2.5), 2: (.32, 1.4, 3.0, 1.8), 3: (.28, 1.3, 2.5, 1.5), 4: (.25, 1.15, 2.0, 1.2), 5: (.22, 1.05, 1.5, .8)}
+STAB = {"없음": 3.5, "2축": 2.3, "독립": 1.6}  # 숙련(45) 기준 이동 사격 배율 (2026-12-10 재조정)
+PTS = [0, 15, 30, 45, 60, 75, 90, 100]
+MOVE_SKILL = [1.30, 1.20, 1.10, 1.0, .92, .85, .75, .70]  # 포수 능력: 이동 사격·리드 페널티 부분에 곱함
+
+
+def lin(x, xs, ys):
+    for i in range(len(xs) - 1):
+        if x <= xs[i + 1]:
+            return ys[i] + (ys[i + 1] - ys[i]) * (x - xs[i]) / (xs[i + 1] - xs[i])
+    return ys[-1]
+
+
+def pen(mult, skill, weight=1.0):
+    """배율의 1 초과분(페널티)만 포수 능력으로 줄이거나 늘림. weight: 자동 리드는 0.5."""
+    k = 1 + (lin(skill, PTS, MOVE_SKILL) - 1) * weight
+    return 1 + (mult - 1) * k
 TANKS = [  # 이름, 사통, 안정화, 수평 선회 °/s
-    ("M1A1", 3, "독립", 40), ("Leopard 2A4", 3, "독립", 40), ("Challenger Mk.3", 3, "2축", 31),
-    ("T-80U", 3, "독립", 24), ("Leopard 1A5", 2, "독립", 24), ("T-64B / T-80B", 2, "독립", 24),
-    ("T-72B", 2, "2축", 24), ("T-72M1", 2, "2축", 20), ("M60A3 TTS", 2, "2축", 22.5),
-    ("Chieftain Mk.10", 2, "2축", 22.5), ("T-55AM2", 2, "2축", 15), ("T-64A", 1, "2축", 20),
+    ("M1A1", 5, "독립", 40), ("Leopard 2A4", 5, "독립", 40), ("Challenger Mk.3", 4, "2축", 31),
+    ("T-80U", 4, "독립", 24), ("Leopard 1A5", 4, "독립", 24), ("Chieftain Mk.10", 4, "2축", 22.5),
+    ("T-64B / T-80B", 3, "독립", 24), ("T-72B", 3, "2축", 24), ("M60A3 TTS", 3, "2축", 22.5),
+    ("T-72M1", 2, "2축", 20), ("T-55AM2", 2, "2축", 15), ("T-64A", 1, "2축", 20),
     ("Leopard 1A1A1", 1, "2축", 24), ("M48A2GA2", 1, "없음", 24), ("T-55A", 1, "2축", 15),
 ]
 TGT = F.TARGETS["T-72B (1989)"]
@@ -32,12 +48,15 @@ def p_hit(sig):
 
 if __name__ == "__main__":
     d = 2.0
-    print("| 형식 | 사통 / 안정화 / 선회 | 정지 | 이동 사격 | 이동 표적 | 이동 대 이동 | 짧은 정지 정착 | 90° 측면 위협 첫 발 |")
-    print("|---|---|---:|---:|---:|---:|---:|---:|")
-    for name, g, st, tr in TANKS:
-        base, lead, settle, halt = GEN[g]
-        s0 = d * base
-        cells = [p_hit(s0), p_hit(s0 * STAB[st]), p_hit(s0 * lead), p_hit(s0 * STAB[st] * lead)]
-        t90 = 90 / tr + settle + .5
-        print(f"| {name} | {g}세대 / {st} / {tr:g}°/s | " + " | ".join(f"{c*100:.0f}%" for c in cells)
-              + f" | {halt:g}초 | {t90:.1f}초 |")
+    for skill in (30, 45, 75):
+        print(f"\n### 포수 능력 {skill} — 2km 첫 발 명중")
+        print("| 형식 | 사통 / 안정화 | 정지 | 이동 사격 | 이동 표적 | 이동 대 이동 |")
+        print("|---|---|---:|---:|---:|---:|")
+        for name, g, st, tr in TANKS:
+            base, lead, settle, halt = GEN[g]
+            sk_base = lin(skill, PTS, [1.15, 1.10, 1.05, 1.0, .97, .94, .89, .85])
+            s0 = d * base * sk_base
+            mv = pen(STAB[st], skill)
+            ld = pen(lead, skill, .5 if g >= 4 else 1.0)
+            cells = [p_hit(s0), p_hit(s0 * mv), p_hit(s0 * ld), p_hit(s0 * mv * ld)]
+            print(f"| {name} | {g}세대 / {st} | " + " | ".join(f"{c*100:.0f}%" for c in cells) + " |")
