@@ -22,6 +22,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import sim_frontal_bands as S  # noqa: E402
 import sim_internal_damage as I  # noqa: E402
+import sim_side_hits as SH  # noqa: E402
 
 PTS = [0, 15, 30, 45, 60, 75, 90, 100]
 
@@ -186,7 +187,8 @@ def fire(sh, tg, t, rng, log):
     P, base, cal = S.ROUNDS[sh.d["round"]]
     ident = sh.stage >= 3
     # 사격 판단
-    if ident:
+    side = getattr(tg, "phi", 0) != 0
+    if ident and not side:
         gc, roof, W, rh, rtw = S.TARGETS[tg.name]["sil"]
         ht = gc + (roof - gc) * rh
         c = {0: 0.0, "half": gc + (ht - gc) * .5}[0 if tg.cover == "open" else "half"]
@@ -220,9 +222,17 @@ def fire(sh, tg, t, rng, log):
     k_aim, shift = S.skill_params(sh.v)
     key = f"_d{round(k_aim,3)}_{round(shift if ident else 0,3)}"
     S.SKILL[key] = (k_aim, shift if ident else 0.0)
-    Z = S.zones(tg.name, sig, 0 if tg.cover == "open" else "half", key, P)
+    if side:
+        Z7 = SH.side_zones(tg.name, sig, tg.phi, tg.phit)
+        Z = [(z[0], z[1], z[2], z[3], z[4], z[5]) for z in Z7]
+        faces = {z[0]: z[6] for z in Z7}
+    else:
+        Z = S.zones(tg.name, sig, 0 if tg.cover == "open" else "half", key, P)
+        faces = {}
     if tg.era_cov is None:
-        tg.era_cov = {z[0]: z[4] for z in Z}
+        tg.era_cov = {}
+    for z in Z:
+        tg.era_cov.setdefault(z[0], z[4])
     u = rng.random()
     acc = 0.0
     hit = None
@@ -246,7 +256,7 @@ def fire(sh, tg, t, rng, log):
             loss, add = S.ERA[era]
             R += add
             tg.era_cov[name] = max(0, tg.era_cov[name] - loss)
-    face = "포탑 전면" if name == "포탑" else "차체 전면"
+    face = faces.get(name) or ("포탑 전면" if name == "포탑" else "차체 전면")
     if P < R:
         d = (R - P) / P
         if d < S.NONPEN["D"]:
@@ -267,7 +277,7 @@ def fire(sh, tg, t, rng, log):
         tg.add_shake(t, .5)
         before = {m: I.inj_state(tg.inj.get(m, 0)) for m in tg.crew}
         mbefore = {k: I.mod_state(v) for k, v in tg.mods.items()}
-        ov = I.band_ammo(tg.d["fam"], name) if face == "차체 전면" else None
+        ov = I.band_ammo(tg.d["fam"], name.split(":")[-1]) if face == "차체 전면" else None
         lt, se, mo, am = I.internal_roll(rng, tg.d["fam"], face, I.ROUND_CLASS[sh.d["round"]], r, ov, tg.inj, None, tg.mods)
         for m in tg.crew:
             a = I.inj_state(tg.inj.get(m, 0))
@@ -288,12 +298,16 @@ def fire(sh, tg, t, rng, log):
 
 
 def duel(a_name, a_grade, b_name, b_grade, rng, dist=2000, cover_a="open", cover_b="open", night=False, tmax=180,
-         ambush_a=False, moving_b=False, move_fire_b=False, flank_b=0.0):
+         ambush_a=False, moving_b=False, move_fire_b=False, flank_b=0.0, side_b=False, angle_b=0.0):
     A = Tank(a_name, a_grade, cover_a, night)
     B = Tank(b_name, b_grade, cover_b, night)
     A.dist = B.dist = dist
     B.flank = flank_b
     B.move_fire = move_fire_b
+    if side_b:  # A가 B의 측면(90°)을 봄, B 포탑은 A 쪽으로 돌리기 전까지 90°
+        B.phi, B.phit = 90.0, 90.0
+    if angle_b:  # B가 차체를 비스듬히 돌림(포탑은 A를 향함)
+        B.phi, B.phit = angle_b, 0.0
     if ambush_a:
         A.cover, A.engine_off = "half", True
     if moving_b:
@@ -334,6 +348,8 @@ def duel(a_name, a_grade, b_name, b_grade, rng, dist=2000, cover_a="open", cover
             if t - tk.aim_start < aim:
                 continue
             tk.aim_start = None
+            if getattr(tk, "phi", 0) == 90.0 and not tk.aimed_once:
+                tk.phit = 0.0  # 포탑을 공격자 쪽으로 돌림 → 이제 포탑 정면이 보임
             tk.aimed_once = True
             if tk.first_shot_t is None:
                 tk.first_shot_t = t
@@ -384,6 +400,16 @@ if __name__ == "__main__":
     print("| 시나리오 (A vs B, 2km) | A 승 | B 승 | 무승부·보류 | A 선제 사격 | 결착 시간 | 발사 A / B | 사격 보류 | 공황 발작 |")
     print("|---|---:|---:|---:|---:|---:|---:|---:|---:|")
     E = ("전문", "전문")
+    if "side" in sys.argv:
+        run("측면 90°: T-72B(89) 매복 vs Leo2A4C 측면 노출", "T-72B (1989)", E[1], "Leopard 2A4 C", E[0], ambush_a=True, flank_b=90, side_b=True)
+        run("측면 90°: Leo2A4C 매복 vs T-72B(89) 측면 노출", "Leopard 2A4 C", E[0], "T-72B (1989)", E[1], ambush_a=True, flank_b=90, side_b=True)
+        run("측면 90°: T-80U(89) 매복 vs M1A1 HA 측면 노출", "T-80U (1989)", E[1], "M1A1 HA", E[0], ambush_a=True, flank_b=90, side_b=True)
+        run("측면 90°: M1A1 HA 매복 vs T-80U(89) 측면 노출", "M1A1 HA", E[0], "T-80U (1989)", E[1], ambush_a=True, flank_b=90, side_b=True)
+        run("정면 비교: T-72B(89) 매복 vs Leo2A4C 정면", "T-72B (1989)", E[1], "Leopard 2A4 C", E[0], ambush_a=True)
+        run("정면 비교: Leo2A4C 매복 vs T-72B(89) 정면", "Leopard 2A4 C", E[0], "T-72B (1989)", E[1], ambush_a=True)
+        run("사선 30°: T-72B(89) vs Leo2A4C 차체 30° 비틀기", "T-72B (1989)", E[1], "Leopard 2A4 C", E[0], angle_b=30)
+        run("사선 30°: Leo2A4C vs T-72B(89) 차체 30° 비틀기", "Leopard 2A4 C", E[0], "T-72B (1989)", E[1], angle_b=30)
+        sys.exit()
     if "fcs" in sys.argv:
         for use in (False, True):
             USE_FCS = use
@@ -396,8 +422,12 @@ if __name__ == "__main__":
         run("기동전: T-72B(89) 정지 vs Leo2A4C 이동 사격", "T-72B (1989)", E[1], "Leopard 2A4 C", E[0], moving_b=True, move_fire_b=True)
         run("기동전: Leo2A4C 정지 vs T-72B(89) 이동 사격", "Leopard 2A4 C", E[0], "T-72B (1989)", E[1], moving_b=True, move_fire_b=True)
         run("기동전: M1A1 HA 정지 vs T-80U(89) 이동 사격", "M1A1 HA", E[0], "T-80U (1989)", E[1], moving_b=True, move_fire_b=True)
-        run("측면 90°: T-72B(89) 매복 vs Leo2A4C (선회 필요)", "T-72B (1989)", E[1], "Leopard 2A4 C", E[0], ambush_a=True, flank_b=90)
-        run("측면 90°: Leo2A4C 매복 vs T-72B(89) (선회 필요)", "Leopard 2A4 C", E[0], "T-72B (1989)", E[1], ambush_a=True, flank_b=90)
+        run("측면 90°: T-72B(89) 매복 vs Leo2A4C 측면 노출", "T-72B (1989)", E[1], "Leopard 2A4 C", E[0], ambush_a=True, flank_b=90, side_b=True)
+        run("측면 90°: Leo2A4C 매복 vs T-72B(89) 측면 노출", "Leopard 2A4 C", E[0], "T-72B (1989)", E[1], ambush_a=True, flank_b=90, side_b=True)
+        run("측면 90°: T-80U(89) 매복 vs M1A1 HA 측면 노출", "T-80U (1989)", E[1], "M1A1 HA", E[0], ambush_a=True, flank_b=90, side_b=True)
+        run("측면 90°: M1A1 HA 매복 vs T-80U(89) 측면 노출", "M1A1 HA", E[0], "T-80U (1989)", E[1], ambush_a=True, flank_b=90, side_b=True)
+        run("사선 30°: T-72B(89) vs Leo2A4C 차체 30° 비틀기", "T-72B (1989)", E[1], "Leopard 2A4 C", E[0], angle_b=30)
+        run("사선 30°: Leo2A4C vs T-72B(89) 차체 30° 비틀기", "Leopard 2A4 C", E[0], "T-72B (1989)", E[1], angle_b=30)
         sys.exit()
     for night in (False, True):
         tag = "야간" if night else "주간"
