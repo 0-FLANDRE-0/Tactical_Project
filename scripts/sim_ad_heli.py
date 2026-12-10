@@ -10,6 +10,7 @@
 - 광학 탐지: 지상 관측식 탐지 단계 + 분류(사격 가능) 시간, 하늘 배경 ×1.5 / 지형 배경 ×0.7. 획득 후 2초 뒤 추적.
 - 탄 1발 피해(헬기 장갑 비교 후 평균): 게파르트 DM21 150, 퉁구스카 HEF 130, 쉴카 3:1 탄띠 평균 90, M163 3:1 평균 60 HP.
 - 점사: 1초 사격 + 1초 재조준. 점사 조준 품질 U(0.5,1.5)를 점사 전체가 공유.
+- 미사일 발사: 예상 명중률 20% 이상일 때만(지령유도는 지형비행 이동 표적에 시야선 유지 확률 exp(−비행시간/4초) 반영).
 - 미사일 비행 속도: 롤란트 500m/s, 9M311 600m/s, 9M37M·MIM-72 400m/s. 발사 간격 3초. 적외선 미사일은 기만(플레어·IRCM) 성공 30% 가정.
 - 내부 피해: 전면 피격(접근·공격), 후면 피격(이탈). 모듈 점수·부상 점수는 sim_internal_damage 함수 재사용. 혼돈 중 고도 3m/s 하강.
 실행: python3 scripts/sim_ad_heli.py
@@ -37,6 +38,7 @@ AD = {
     "쉴카": dict(search=(12000, 2.0), track=8000, acq=3.0, gun=("S", 3000, 60, 90), msl=None),
     "M163": dict(search=None, track=None, acq=None, gun=("M", 1500, 50, 60), msl=None),
     "스트렐라-10M2": dict(search=None, track=None, acq=None, gun=None, msl=("9M37M", 5000, 400, 8, False)),
+    "오사-AKM": dict(search=(20000, 2.0), track=14000, acq=2.0, gun=None, msl=("9M33M3", 10000, 500, 6, True)),
     "채퍼럴": dict(search=None, track=None, acq=None, gun=None, msl=("MIM-72G", 5000, 400, 8, False)),
 }
 GUNTAB = {  # 거리(m) → 발당 명중률
@@ -48,6 +50,7 @@ GUNTAB = {  # 거리(m) → 발당 명중률
 MSL = {  # 유도 성공(근, 원), 직격 비율, 신관, 직격 HP, 근접 HP 범위, 저고도 신관
     "Roland": ((.75, .55), .40, .85, 395, (155, 295), None),
     "9M311": ((.65, .50), .35, .70, 415, (185, 285), .50),
+    "9M33M3": ((.70, .50), .35, .80, 450, (200, 340), .70),
     "9M37M": ((.60, .60), .50, .80, 375, (140, 245), None),
     "MIM-72G": ((.65, .65), .50, .80, 360, (130, 245), None),
 }
@@ -150,6 +153,19 @@ class Heli:
             if self.phase != "이탈":
                 self.rtb = True
                 self.phase = "이탈"
+
+
+def expect_ok(A, h):
+    """발사 전 예상 명중률(2026-12-10 사용자 결정, SAM 공통) ≥ 20%일 때만 발사.
+    지령유도: 비행시간 동안 시야선 유지 확률 = 공격 중(팝업 고정) 1.0, 지형비행 이동 중 exp(−비행시간/4초)."""
+    key, rmax, spd, n, cmd = A["msl"]
+    gs = MSL[key]
+    frac = min(1, h.d / rmax)
+    p = gs[0][0] + (gs[0][1] - gs[0][0]) * frac
+    if cmd and h.noe and h.phase != "공격":
+        p *= math.exp(-(h.d / spd) / 4)
+    fz = gs[5] if (gs[5] and h.agl < 50) else gs[2]
+    return p * (gs[1] + (1 - gs[1]) * fz) >= 0.20
 
 
 def run_once(ad_name, kind, profile, d0, da, attack_t, rng):
@@ -259,7 +275,7 @@ def run_once(ad_name, kind, profile, d0, da, attack_t, rng):
                         if h.dead:
                             break
                 next_fire = t + 2.0
-            elif A["msl"] and missiles > 0 and h.d <= A["msl"][1]:
+            elif A["msl"] and missiles > 0 and h.d <= A["msl"][1] and expect_ok(A, h):
                 missiles -= 1
                 flights.append(dict(t=h.d / A["msl"][2], d=h.d, blind=0.0))
                 next_fire = t + 3.0
