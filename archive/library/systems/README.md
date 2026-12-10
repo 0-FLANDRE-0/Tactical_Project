@@ -29,6 +29,7 @@
 - [잔해·관측/선택](combat/WRECK_VISIBILITY.md)
 
 ## 운용·지도·항공
+- [**지상 차량 관측 — 식별 3단계·관측 채널·포수/전차장 분리**](observation/GROUND_OBSERVATION.md) — 2026-12-10 구조 확정, 탐지:분류:식별 거리 1:0.5:0.3, 거리 수치 미정, 코드 미구현.
 - [장전·탄약 이동·보급/비용/편성](logistics/RELOAD_AMMO_SUPPLY.md)
 - [1989 전차 96개 프리셋](../presets/1989/README.md)
 - [공중·지상 센서 신호와 레이더 수색·탐지·추적](air/RADAR_SEARCH_TRACKING.md) — CS/IR/RCS, 관측자별 환경 보정, 수색과 정밀추적 및 사격통제 분리.
