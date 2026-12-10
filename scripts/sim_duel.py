@@ -73,6 +73,24 @@ CMDR_GUN = .85       # 전차장이 대신 쏠 때 정밀·속도 배율
 RETREAT_SIM = False  # False면 이탈 = 즉시 패배로 셈(이전 시험과 같음)
 COVER_T = 10.0       # 엄폐물 도달까지 후진 시간(시험값)
 RETREAT_THR = [.30, .30, .20, .10, 0.0]  # 스트레스 단계 0~4별 응사 기준 예상 명중률
+# 연막 (SMOKE_OBSCURANTS.md, 2026-12-10): 이탈 후진 시작 시 자동 1회 일제. (종류, 형성 s)
+SMOKE_ON = False
+SMOKE = {"M1A1 HA": ("적외선", 2.0), "Leopard 2A4 C": ("일반", 2.0), "T-72B (1989)": ("일반", 10.0), "T-80U (1989)": ("일반", 10.0)}
+RANGE_ERR = {"신병": .15, "일반": .12, "숙련": .10, "전문": .08, "베테랑": .07, "정예": .06, "최정예": .05}
+MUZZLE_V = {"M829A1": 1575, "DM33A1": 1650, "3BM42": 1700}
+
+
+def smoke_between(a, b, t):
+    """a와 b 사이에 형성된 연막이 있으면 그 종류(둘 중 하나가 친 것)."""
+    for x in (a, b):
+        st = getattr(x, "smoke_t", None)
+        if st is not None and t >= st + SMOKE[x.name][1]:
+            return SMOKE[x.name][0]
+    return None
+
+
+def can_see_through(sh, kind):
+    return kind == "일반" and sh.d["night"][0].startswith("열상")
 
 
 def calc_sigma(sh, tg, t):
@@ -90,6 +108,10 @@ def calc_sigma(sh, tg, t):
     sig *= MOD_SIGMA[sh.mstate("주포/약실")] * FCS_S[sh.mstate("사격통제")] * sh.shake(t)
     if sh.stage < 2:
         sig *= 1.5
+    if SMOKE_ON and smoke_between(sh, tg, t):  # 레이저 거리측정 불가 → 목측 세로 오차 (등방 σ로 근사: 절반 반영)
+        v = MUZZLE_V[sh.d["round"]]
+        sv = RANGE_ERR[sh.grade] * sh.dist * 9.81 * sh.dist / v ** 2
+        sig = math.sqrt(sig ** 2 + .5 * sv ** 2)
     return min(sig, .5 * 3.33)
 
 
@@ -348,9 +370,11 @@ def fire(sh, tg, t, rng, log):
                     and I.inj_state(tg.inj.get("전차장", 0)) != "중상":
                 tg.cmdr_gun = True
                 tg.ready_t = max(tg.ready_t, t + TAKEOVER_T)
-            if (tg.serious() >= 2 or tg.mstate("주포/약실") == "기능상실") and getattr(tg, "retreat_t", None) is None:
+            if (tg.serious() >= 2 or tg.mstate("주포/약실") == "기능상실") and getattr(tg, "retreat_t", None) is None and tg.hp > 0:
                 if RETREAT_SIM:
                     tg.retreat_t = t
+                    if SMOKE_ON and tg.name in SMOKE:
+                        tg.smoke_t = t
                     tg.moving, tg.move_fire = True, False
                 else:
                     tg.dead = "이탈"
@@ -425,6 +449,11 @@ def duel(a_name, a_grade, b_name, b_grade, rng, dist=2000, cover_a="open", cover
                 continue
             if I.mod_state(tk.mods.get("주포/약실", 0)) == "기능상실":
                 continue
+            if SMOKE_ON:
+                k = smoke_between(tk, foe, t)
+                if k and not can_see_through(tk, k):
+                    tk.aim_start = None
+                    continue
             # 흔들림 중 사격 지연(σ 배율 1.2 이상이면 최대 4초 대기)
             if tk.shake(t) > 1.2 and t - tk.shake_t < 4:
                 continue
