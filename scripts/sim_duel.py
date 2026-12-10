@@ -61,6 +61,7 @@ FCS_GEN = {1: (.40, 1.6, 4.0, 2.5), 2: (.32, 1.4, 3.0, 1.8), 3: (.28, 1.3, 2.5, 
 STAB_M = {"없음": 3.5, "2축": 2.3, "독립": 1.6}
 MOVE_SKILL = [1.30, 1.20, 1.10, 1.0, .92, .85, .75, .70]
 USE_FCS = True
+MBT_OVERPEN_FLOOR = 0.65  # 2026-12-10 확정: 전차 표적 과관통 HP 배율 하한 (APFSDS_DAMAGE_CURVES.md)
 I.ROUND_CLASS.setdefault("3BM42", "APFSDS-W")
 TRAV_SPD = {"정상": 1, "경미": .85, "중간": .65, "심각": .40, "기능상실": .10}
 STRIKE_K = .9  # 강타 계수(전차포 APFSDS 시험 공통)
@@ -273,7 +274,7 @@ def fire(sh, tg, t, rng, log):
             log["strike"] += 1
     else:
         r = (P - R) / P
-        tg.hp -= base * S.interp(r, *S.CURVES[cal])
+        tg.hp -= base * max(MBT_OVERPEN_FLOOR, S.interp(r, *S.CURVES[cal])) if r > .5 else base * S.interp(r, *S.CURVES[cal])
         log["pen"] += 1
         tg.add_stress(10, t=t)
         tg.add_shake(t, .5)
