@@ -62,6 +62,13 @@ STAB_M = {"없음": 3.5, "2축": 2.3, "독립": 1.6}
 MOVE_SKILL = [1.30, 1.20, 1.10, 1.0, .92, .85, .75, .70]
 USE_FCS = True
 MBT_OVERPEN_FLOOR = 0.65  # 2026-12-10 확정: 전차 표적 과관통 HP 배율 하한 (APFSDS_DAMAGE_CURVES.md)
+# 2026-12-10 사용자: 날탄 = A안(무력화 효과 강화) + 3안(과관통 감쇄 시작 늦추기) 시험
+CURVE_STRETCH = .6   # 3안: 곡선 정점 뒤 r' = 정점 + (r − 정점) × 0.6 (1.0이면 기존)
+CURVE_PEAK = {"120": .142857, "125": .18, "105": .12}
+A_MODE = True        # A안: 중상 0.50, 포수 중상 시 전차장 인계, 중상 2명 이상·주포 기능상실이면 교전 이탈
+INJ_EFF_A = {"정상": 1.0, "경상": .85, "중상": .50}
+TAKEOVER_T = 4.0     # 전차장이 포수석을 넘겨받는 시간(1회)
+CMDR_GUN = .85       # 전차장이 대신 쏠 때 정밀·속도 배율
 I.ROUND_CLASS.setdefault("3BM42", "APFSDS-W")
 TRAV_SPD = {"정상": 1, "경미": .85, "중간": .65, "심각": .40, "기능상실": .10}
 STRIKE_K = .9  # 강타 계수(전차포 APFSDS 시험 공통)
@@ -117,7 +124,13 @@ class Tank:
     # 능력 배율
     def eff(self, m, kind):
         st = STAGE_SPEED if kind == "speed" else STAGE_PREC
-        return max(.3, st[stress_stage(self.stress.get(m, 0))] * INJ_EFF[I.inj_state(self.inj.get(m, 0))])
+        if A_MODE and m == "포수" and getattr(self, "cmdr_gun", False):
+            return max(.3, st[stress_stage(self.stress.get("전차장", 0))] * INJ_EFF_A[I.inj_state(self.inj.get("전차장", 0))] * CMDR_GUN)
+        tab = INJ_EFF_A if A_MODE else INJ_EFF
+        return max(.3, st[stress_stage(self.stress.get(m, 0))] * tab[I.inj_state(self.inj.get(m, 0))])
+
+    def serious(self):
+        return sum(I.inj_state(self.inj.get(m, 0)) == "중상" for m in self.crew)
 
     def mstate(self, k):
         return I.mod_state(self.mods.get(k, 0))
@@ -274,7 +287,9 @@ def fire(sh, tg, t, rng, log):
             log["strike"] += 1
     else:
         r = (P - R) / P
-        tg.hp -= base * max(MBT_OVERPEN_FLOOR, S.interp(r, *S.CURVES[cal])) if r > .5 else base * S.interp(r, *S.CURVES[cal])
+        pk = CURVE_PEAK[cal]
+        rc = pk + (r - pk) * CURVE_STRETCH if r > pk else r
+        tg.hp -= base * max(MBT_OVERPEN_FLOOR, S.interp(rc, *S.CURVES[cal]))
         log["pen"] += 1
         tg.add_stress(10, t=t)
         tg.add_shake(t, .5)
@@ -304,6 +319,13 @@ def fire(sh, tg, t, rng, log):
         if am == "치명":
             tg.dead = "치명"
             return
+        if A_MODE and not tg.dead:
+            if I.inj_state(tg.inj.get("포수", 0)) == "중상" and not getattr(tg, "cmdr_gun", False) \
+                    and I.inj_state(tg.inj.get("전차장", 0)) != "중상":
+                tg.cmdr_gun = True
+                tg.ready_t = max(tg.ready_t, t + TAKEOVER_T)
+            if tg.serious() >= 2 or tg.mstate("주포/약실") == "기능상실":
+                tg.dead = "이탈"
         if am:
             tg.add_stress(15, t=t)
     if tg.hp <= 0:
@@ -403,6 +425,7 @@ Tank.auto = property(lambda self: self.d["auto"])
 def run(label, a, ag, b, bg, N=1500, **kw):
     rng = random.Random(1989)
     wa = wb = draw = 0
+    why = {}
     ta = []
     sa = sb = 0
     holds = 0
@@ -410,6 +433,10 @@ def run(label, a, ag, b, bg, N=1500, **kw):
     first_a = 0
     for _ in range(N):
         A, B, t, la, lb = duel(a, ag, b, bg, rng, **kw)
+        if B.dead and not A.dead:
+            why[B.dead] = why.get(B.dead, 0) + 1
+        if A.dead and not B.dead:
+            why[A.dead] = why.get(A.dead, 0) + 1
         if B.dead and not A.dead:
             wa += 1
             ta.append(t)
@@ -425,7 +452,7 @@ def run(label, a, ag, b, bg, N=1500, **kw):
         first_a += fa is not None and (fb is None or fa < fb)
         panic += (A.panic_until > 0) or (B.panic_until > 0)
     mt = sum(ta) / len(ta) if ta else float("nan")
-    print(f"| {label} | {wa/N*100:.0f}% | {wb/N*100:.0f}% | {draw/N*100:.0f}% | {first_a/N*100:.0f}% | {mt:.0f}s | {sa/N:.1f} / {sb/N:.1f} | {holds/N*100:.0f}% | {panic/N*100:.0f}% |")
+    print(f"| {label} | {wa/N*100:.0f}% | {wb/N*100:.0f}% | {draw/N*100:.0f}% | {first_a/N*100:.0f}% | {mt:.0f}s | {sa/N:.1f} / {sb/N:.1f} | {holds/N*100:.0f}% | {panic/N*100:.0f}% | " + " ".join(f"{k} {v/N*100:.0f}%" for k, v in sorted(why.items())) + " |")
 
 
 if __name__ == "__main__":
