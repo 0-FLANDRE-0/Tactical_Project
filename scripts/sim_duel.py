@@ -11,7 +11,7 @@
 - 관측 단계 완료 시간 t = T0 × (0.5 + 1.5 × (거리/단계거리)²) ÷ 관측 속도, T0 탐지 4s·분류 3s·식별 4s. 단계 거리 밖이면 불가.
 - 사격은 '분류' 이상이면 가능. '탐지'만 된 표적(밤의 포구 화염 등)은 σ ×1.5로 사격 가능. 약점 조준·사격 판단은 '식별' 때만.
 - 첫 조준 3.0s, 이후 재조준 1.5s(표적 인계·사격통제·선회 배율 적용). 비행시간 생략(즉시 착탄). 수동 장전 5.98s, 자동장전 7.1s.
-- 정면 2km 정지 교전, 서로 정면을 향함, 내부 피해는 차체 전면/포탑 전면만.
+- 정면 2km 교전, 서로 정면을 향함, 내부 피해는 차체 전면/포탑 전면만.\n- 매복: 반차폐 + 엔진 정지(상대 열상 ×0.8). 이동: 개활지 노출, 분류하거나 사격을 받으면 2초 뒤 정지 후 사격(이동 사격 없음), 이동 중 관측 품질 ×0.5, 상대 탐지 거리 ×1.3·탐지 속도 ×2.
 실행: python3 scripts/sim_duel.py
 """
 import math
@@ -46,11 +46,12 @@ GRADE_V = {"신병": 8, "일반": 23, "숙련": 38, "전문": 53, "베테랑": 6
 # 채널: (식별, 분류, 탐지 상한)
 CH = {"주간광학포수": (3000, 5000, 10000), "주간광학전차장": (2500, 4200, 10000),
       "열상1": (2000, 3300, 4000), "미광증폭": (800, 1300, 1500), "능동적외선": (800, 1000, 1000),
+      "열상소련": (1600, 2600, 3000),
       "야간맨눈": (250, 420, 800)}
 
 TANKS = {
     "M1A1 HA": dict(round="M829A1", fam="에이브럼스", auto=False, ap=25, night=("열상1", "야간맨눈")),
-    "T-80U (1989)": dict(round="3BM42", fam="소련 자동장전", auto=True, ap=21, night=("미광증폭", "능동적외선")),
+    "T-80U (1989)": dict(round="3BM42", fam="소련 자동장전", auto=True, ap=21, night=("열상소련", "미광증폭")),
     "Leopard 2A4 C": dict(round="DM33A1", fam="레오파르트 2", auto=False, ap=26, night=("열상1", "야간맨눈")),
     "T-72B (1989)": dict(round="3BM42", fam="소련 자동장전", auto=True, ap=20, night=("미광증폭", "능동적외선")),
 }
@@ -98,6 +99,10 @@ class Tank:
         self.flash_t = -99
         self.era_cov = None
         self.aim_start = None
+        self.moving = False      # 이동 중(분류 후 2초 정지하고 사격)
+        self.halt_at = None
+        self.engine_off = False  # 매복: 엔진 정지(열상 거리 ×0.8)
+        self.first_shot_t = None
 
     # 능력 배율
     def eff(self, m, kind):
@@ -142,7 +147,10 @@ def channel_ranges(tk, foe, dist):
     for ch, mod in chans:
         idn, cls, cap = CH[ch]
         m = OBS_M[tk.mstate(mod)] * expo * rr
-        best = [max(best[0], min(idn * m, cap)), max(best[1], min(cls * m, cap)), max(best[2], min(idn / .3 * m, cap * expo))]
+        if ch.startswith("열상") and foe.engine_off:
+            m *= .8
+        mv = 1.3 if foe.moving else 1.0
+        best = [max(best[0], min(idn * m, cap)), max(best[1], min(cls * m, cap)), max(best[2], min(idn / .3 * m * mv, cap * expo * mv))]
     return best
 
 
@@ -160,7 +168,8 @@ def observe(tk, foe, dist, t, dt):
         return
     T0 = [4, 3, 4][tk.stage]
     spd = curve(tk.v, OBS_SPEED) * max(tk.eff("전차장", "speed"), tk.eff("포수", "speed"))
-    need = T0 * (.5 + 1.5 * (dist / R) ** 2) / spd
+    q = (.5 if tk.moving else 1.0) * (2.0 if (foe.moving and tk.stage == 0) else 1.0)
+    need = T0 * (.5 + 1.5 * (dist / R) ** 2) / (spd * q)
     tk.prog += dt / need
     if tk.prog >= 1:
         tk.stage += 1
@@ -262,15 +271,28 @@ def fire(sh, tg, t, rng, log):
         tg.dead = "HP"
 
 
-def duel(a_name, a_grade, b_name, b_grade, rng, dist=2000, cover_a="open", cover_b="open", night=False, tmax=180):
+def duel(a_name, a_grade, b_name, b_grade, rng, dist=2000, cover_a="open", cover_b="open", night=False, tmax=180,
+         ambush_a=False, moving_b=False):
     A = Tank(a_name, a_grade, cover_a, night)
     B = Tank(b_name, b_grade, cover_b, night)
+    if ambush_a:
+        A.cover, A.engine_off = "half", True
+    if moving_b:
+        B.moving, B.cover = True, "open"
     logs = {id(A): dict(miss=0, ric=0, near=0, strike=0, pen=0), id(B): dict(miss=0, ric=0, near=0, strike=0, pen=0)}
     t, dt = 0.0, .1
     while t < tmax:
         for tk, foe in ((A, B), (B, A)):
             observe(tk, foe, dist, t, dt)
         for tk, foe in ((A, B), (B, A)):
+            if tk.moving and (tk.stage >= 2 or foe.first_shot_t is not None):  # 분류했거나 사격을 받으면 정지
+                if tk.halt_at is None:
+                    tk.halt_at = t + 2.0
+                elif t >= tk.halt_at:
+                    tk.moving = False
+        for tk, foe in ((A, B), (B, A)):
+            if tk.moving:
+                continue
             if tk.dead or foe.dead or tk.hold or tk.ap <= 0 or t < tk.ready_t or t < tk.panic_until:
                 continue
             if tk.stage < 1 or (tk.stage < 2 and not (night and foe.flash_t >= 0)):
@@ -289,6 +311,8 @@ def duel(a_name, a_grade, b_name, b_grade, rng, dist=2000, cover_a="open", cover
                 continue
             tk.aim_start = None
             tk.aimed_once = True
+            if tk.first_shot_t is None:
+                tk.first_shot_t = t
             fire(tk, foe, t, rng, logs[id(tk)])
             if tk.auto:
                 rl = 7.1 * AL_T[tk.mstate("자동장전기")]
@@ -311,6 +335,7 @@ def run(label, a, ag, b, bg, N=1500, **kw):
     sa = sb = 0
     holds = 0
     panic = 0
+    first_a = 0
     for _ in range(N):
         A, B, t, la, lb = duel(a, ag, b, bg, rng, **kw)
         if B.dead and not A.dead:
@@ -324,18 +349,21 @@ def run(label, a, ag, b, bg, N=1500, **kw):
         sa += A.shots
         sb += B.shots
         holds += A.hold or B.hold
+        fa, fb = A.first_shot_t, B.first_shot_t
+        first_a += fa is not None and (fb is None or fa < fb)
         panic += (A.panic_until > 0) or (B.panic_until > 0)
     mt = sum(ta) / len(ta) if ta else float("nan")
-    print(f"| {label} | {wa/N*100:.0f}% | {wb/N*100:.0f}% | {draw/N*100:.0f}% | {mt:.0f}s | {sa/N:.1f} / {sb/N:.1f} | {holds/N*100:.0f}% | {panic/N*100:.0f}% |")
+    print(f"| {label} | {wa/N*100:.0f}% | {wb/N*100:.0f}% | {draw/N*100:.0f}% | {first_a/N*100:.0f}% | {mt:.0f}s | {sa/N:.1f} / {sb/N:.1f} | {holds/N*100:.0f}% | {panic/N*100:.0f}% |")
 
 
 if __name__ == "__main__":
-    print("| 시나리오 (A vs B, 2km 정면) | A 승 | B 승 | 무승부·보류 | 결착 시간 | 발사 A / B | 사격 보류 발생 | 공황 발작 발생 |")
-    print("|---|---:|---:|---:|---:|---:|---:|---:|")
-    run("주간 M1A1 HA vs T-80U(89), 전문 대 전문", "M1A1 HA", "전문", "T-80U (1989)", "전문")
-    run("야간 같은 대결", "M1A1 HA", "전문", "T-80U (1989)", "전문", night=True)
-    run("주간 M1A1 HA 신병 vs T-80U 최정예", "M1A1 HA", "신병", "T-80U (1989)", "최정예")
-    run("주간 M1A1 HA 최정예 vs T-80U 신병", "M1A1 HA", "최정예", "T-80U (1989)", "신병")
-    run("주간 Leo2A4C vs T-72B(89), 전문", "Leopard 2A4 C", "전문", "T-72B (1989)", "전문")
-    run("같은 대결, T-72B 반차폐", "Leopard 2A4 C", "전문", "T-72B (1989)", "전문", cover_b="half")
-    run("야간 Leo2A4C vs T-72B(89), 전문", "Leopard 2A4 C", "전문", "T-72B (1989)", "전문", night=True)
+    print("| 시나리오 (A vs B, 2km) | A 승 | B 승 | 무승부·보류 | A 선제 사격 | 결착 시간 | 발사 A / B | 사격 보류 | 공황 발작 |")
+    print("|---|---:|---:|---:|---:|---:|---:|---:|---:|")
+    E = ("전문", "전문")
+    for night in (False, True):
+        tag = "야간" if night else "주간"
+        run(f"{tag} M1A1 HA vs T-80U(89), 둘 다 정지·개활지", "M1A1 HA", E[0], "T-80U (1989)", E[1], night=night)
+        run(f"{tag} M1A1 HA 매복 vs T-80U(89) 이동", "M1A1 HA", E[0], "T-80U (1989)", E[1], night=night, ambush_a=True, moving_b=True)
+        run(f"{tag} T-80U(89) 매복 vs M1A1 HA 이동", "T-80U (1989)", E[1], "M1A1 HA", E[0], night=night, ambush_a=True, moving_b=True)
+        run(f"{tag} T-72B(89) 매복 vs Leo2A4C 이동", "T-72B (1989)", E[1], "Leopard 2A4 C", E[0], night=night, ambush_a=True, moving_b=True)
+        run(f"{tag} Leo2A4C 매복 vs T-72B(89) 이동", "Leopard 2A4 C", E[0], "T-72B (1989)", E[1], night=night, ambush_a=True, moving_b=True)
