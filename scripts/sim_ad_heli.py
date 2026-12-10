@@ -156,7 +156,7 @@ class Heli:
 
 
 def expect_ok(A, h):
-    """발사 전 예상 명중률(2026-12-10 사용자 결정, SAM 공통) ≥ 20%일 때만 발사.
+    """발사 전 예상 명중률(2026-12-10 사용자 결정, SAM 공통) ≥ 10%일 때만 발사(§4-G 기본 태세).
     지령유도: 비행시간 동안 시야선 유지 확률 = 공격 중(팝업 고정) 1.0, 지형비행 이동 중 exp(−비행시간/4초)."""
     key, rmax, spd, n, cmd = A["msl"]
     gs = MSL[key]
@@ -165,7 +165,7 @@ def expect_ok(A, h):
     if cmd and h.noe and h.phase != "공격":
         p *= math.exp(-(h.d / spd) / 4)
     fz = gs[5] if (gs[5] and h.agl < 50) else gs[2]
-    return p * (gs[1] + (1 - gs[1]) * fz) >= 0.20
+    return p * (gs[1] + (1 - gs[1]) * fz) >= 0.10
 
 
 def run_once(ad_name, kind, profile, d0, da, attack_t, rng):
