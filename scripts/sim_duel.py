@@ -69,6 +69,45 @@ A_MODE = True        # A안: 중상 0.50, 포수 중상 시 전차장 인계, �
 INJ_EFF_A = {"정상": 1.0, "경상": .85, "중상": .50}
 TAKEOVER_T = 4.0     # 전차장이 포수석을 넘겨받는 시간(1회)
 CMDR_GUN = .85       # 전차장이 대신 쏠 때 정밀·속도 배율
+# 교전 이탈 행동 (MODULE_CREW_AMMO_INCIDENTS "교전 이탈", 2026-12-10): 엄폐물로 후진, 명중 예상 시 짧은 정지 응사
+RETREAT_SIM = False  # False면 이탈 = 즉시 패배로 셈(이전 시험과 같음)
+COVER_T = 10.0       # 엄폐물 도달까지 후진 시간(시험값)
+RETREAT_THR = [.30, .30, .20, .10, 0.0]  # 스트레스 단계 0~4별 응사 기준 예상 명중률
+
+
+def calc_sigma(sh, tg, t):
+    g_eff = sh.eff("포수", "prec")
+    if USE_FCS:
+        fbase, lead, _, _ = FCS_GEN[sh.d["fcs"]]
+        mk = curve(sh.v, MOVE_SKILL)
+        sig = sh.dist / 1000 * fbase / g_eff
+        if sh.moving:
+            sig *= 1 + (STAB_M[sh.d["stab"]] - 1) * mk
+        if tg.moving:
+            sig *= 1 + (lead - 1) * (1 + (mk - 1) * (.5 if sh.d["fcs"] >= 4 else 1.0))
+    else:
+        sig = .5 / g_eff
+    sig *= MOD_SIGMA[sh.mstate("주포/약실")] * FCS_S[sh.mstate("사격통제")] * sh.shake(t)
+    if sh.stage < 2:
+        sig *= 1.5
+    return min(sig, .5 * 3.33)
+
+
+def est_phit(sh, tg, t):
+    """정지 사격 가정 예상 명중률(구역 확률 합)."""
+    mv, sh.moving = sh.moving, False
+    sig = calc_sigma(sh, tg, t)
+    sh.moving = mv
+    if getattr(tg, "phi", 0) != 0:
+        return sum(z[1] for z in SH.side_zones(tg.name, sig, tg.phi, tg.phit))
+    P = S.ROUNDS[sh.d["round"]][0]
+    return sum(z[1] for z in S.zones(tg.name, sig, 0 if tg.cover == "open" else "half", next(iter(S.SKILL)), P))
+
+
+def retreat_stage(tk):
+    if I.inj_state(tk.inj.get("전차장", 0)) == "중상":
+        return max(stress_stage(tk.stress[m]) for m in tk.crew)
+    return stress_stage(tk.stress["전차장"])
 I.ROUND_CLASS.setdefault("3BM42", "APFSDS-W")
 TRAV_SPD = {"정상": 1, "경미": .85, "중간": .65, "심각": .40, "기능상실": .10}
 STRIKE_K = .9  # 강타 계수(전차포 APFSDS 시험 공통)
@@ -219,22 +258,7 @@ def fire(sh, tg, t, rng, log):
     sh.shots += 1
     sh.ap -= 1
     sh.flash_t = t
-    # σ
-    g_eff = sh.eff("포수", "prec")
-    if USE_FCS:
-        fbase, lead, _, _ = FCS_GEN[sh.d["fcs"]]
-        mk = curve(sh.v, MOVE_SKILL)
-        sig = sh.dist / 1000 * fbase / g_eff
-        if sh.moving:
-            sig *= 1 + (STAB_M[sh.d["stab"]] - 1) * mk
-        if tg.moving:
-            sig *= 1 + (lead - 1) * (1 + (mk - 1) * (.5 if sh.d["fcs"] >= 4 else 1.0))
-    else:
-        sig = .5 / g_eff
-    sig *= MOD_SIGMA[sh.mstate("주포/약실")] * FCS_S[sh.mstate("사격통제")] * sh.shake(t)
-    if sh.stage < 2:
-        sig *= 1.5
-    sig = min(sig, .5 * 3.33)
+    sig = calc_sigma(sh, tg, t)
     k_aim, shift = S.skill_params(sh.v)
     key = f"_d{round(k_aim,3)}_{round(shift if ident else 0,3)}"
     S.SKILL[key] = (k_aim, shift if ident else 0.0)
@@ -324,8 +348,12 @@ def fire(sh, tg, t, rng, log):
                     and I.inj_state(tg.inj.get("전차장", 0)) != "중상":
                 tg.cmdr_gun = True
                 tg.ready_t = max(tg.ready_t, t + TAKEOVER_T)
-            if tg.serious() >= 2 or tg.mstate("주포/약실") == "기능상실":
-                tg.dead = "이탈"
+            if (tg.serious() >= 2 or tg.mstate("주포/약실") == "기능상실") and getattr(tg, "retreat_t", None) is None:
+                if RETREAT_SIM:
+                    tg.retreat_t = t
+                    tg.moving, tg.move_fire = True, False
+                else:
+                    tg.dead = "이탈"
         if am:
             tg.add_stress(15, t=t)
     if tg.hp <= 0:
@@ -372,14 +400,25 @@ def duel(a_name, a_grade, b_name, b_grade, rng, dist=2000, cover_a="open", cover
                 if tk.hp <= 0 and not tk.dead:
                     tk.dead = "HP"
         for tk, foe in ((A, B), (B, A)):
+            if getattr(tk, "retreat_t", None) is not None and not tk.dead and t - tk.retreat_t >= COVER_T:
+                tk.escaped = True
+        if getattr(A, "escaped", False) or getattr(B, "escaped", False):
+            break
+        for tk, foe in ((A, B), (B, A)):
+            if getattr(tk, "retreat_t", None) is not None:
+                continue
             if tk.moving and not getattr(tk, "move_fire", False) and (tk.stage >= 2 or foe.first_shot_t is not None):  # 분류했거나 사격을 받으면 정지
                 if tk.halt_at is None:
                     tk.halt_at = t + (FCS_GEN[tk.d["fcs"]][3] + .5 if USE_FCS else 2.0)
                 elif t >= tk.halt_at:
                     tk.moving = False
         for tk, foe in ((A, B), (B, A)):
-            if tk.moving and not getattr(tk, "move_fire", False):
+            ret = getattr(tk, "retreat_t", None) is not None
+            if tk.moving and not getattr(tk, "move_fire", False) and not ret:
                 continue
+            if ret and tk.aim_start is None and not (tk.dead or foe.dead or t < tk.ready_t or t < tk.panic_until):
+                if tk.stage < 2 or est_phit(tk, foe, t) < RETREAT_THR[retreat_stage(tk)]:
+                    continue
             if tk.dead or foe.dead or tk.hold or tk.ap <= 0 or t < tk.ready_t or t < tk.panic_until:
                 continue
             if tk.stage < 1 or (tk.stage < 2 and not (night and foe.flash_t >= 0)):
@@ -397,8 +436,12 @@ def duel(a_name, a_grade, b_name, b_grade, rng, dist=2000, cover_a="open", cover
             else:
                 aim = (3.0 if not tk.aimed_once else 1.5) * curve(tk.v, HANDOFF) * FCS_T[tk.mstate("사격통제")] * \
                     (TRAV[tk.mstate("선회장치")] if not tk.aimed_once else 1) / spd
+            if ret:
+                aim += FCS_GEN[tk.d["fcs"]][3]  # 짧은 정지 안정 시간
             if tk.aim_start is None:
                 tk.aim_start = t
+                if ret:
+                    tk.moving = False
             if t - tk.aim_start < aim:
                 continue
             tk.aim_start = None
@@ -408,6 +451,10 @@ def duel(a_name, a_grade, b_name, b_grade, rng, dist=2000, cover_a="open", cover
             if tk.first_shot_t is None:
                 tk.first_shot_t = t
             fire(tk, foe, t, rng, logs[id(tk)])
+            if ret:
+                tk.ret_shots = getattr(tk, "ret_shots", 0) + 1
+                if not tk.dead:
+                    tk.moving = True
             if tk.auto:
                 rl = 7.1 * AL_T[tk.mstate("자동장전기")]
             else:
@@ -437,6 +484,16 @@ def run(label, a, ag, b, bg, N=1500, **kw):
             why[B.dead] = why.get(B.dead, 0) + 1
         if A.dead and not B.dead:
             why[A.dead] = why.get(A.dead, 0) + 1
+        for X in (A, B):
+            if getattr(X, "escaped", False):
+                why["이탈성공"] = why.get("이탈성공", 0) + 1
+            if getattr(X, "retreat_t", None) is not None:
+                why["_이탈발생"] = why.get("_이탈발생", 0) + 1
+                why["_이탈중응사"] = why.get("_이탈중응사", 0) + getattr(X, "ret_shots", 0)
+                if X.dead:
+                    why["이탈중격파"] = why.get("이탈중격파", 0) + 1
+                if (X is A and B.dead) or (X is B and A.dead):
+                    why["이탈측역전"] = why.get("이탈측역전", 0) + 1
         if B.dead and not A.dead:
             wa += 1
             ta.append(t)
@@ -452,7 +509,7 @@ def run(label, a, ag, b, bg, N=1500, **kw):
         first_a += fa is not None and (fb is None or fa < fb)
         panic += (A.panic_until > 0) or (B.panic_until > 0)
     mt = sum(ta) / len(ta) if ta else float("nan")
-    print(f"| {label} | {wa/N*100:.0f}% | {wb/N*100:.0f}% | {draw/N*100:.0f}% | {first_a/N*100:.0f}% | {mt:.0f}s | {sa/N:.1f} / {sb/N:.1f} | {holds/N*100:.0f}% | {panic/N*100:.0f}% | " + " ".join(f"{k} {v/N*100:.0f}%" for k, v in sorted(why.items())) + " |")
+    print(f"| {label} | {wa/N*100:.0f}% | {wb/N*100:.0f}% | {draw/N*100:.0f}% | {first_a/N*100:.0f}% | {mt:.0f}s | {sa/N:.1f} / {sb/N:.1f} | {holds/N*100:.0f}% | {panic/N*100:.0f}% | " + " ".join((f"{k} {v/N*100:.0f}%" if k != "_이탈중응사" else f"{k} {v/max(1, why.get('_이탈발생', 1)):.1f}발") for k, v in sorted(why.items())) + " |")
 
 
 if __name__ == "__main__":
