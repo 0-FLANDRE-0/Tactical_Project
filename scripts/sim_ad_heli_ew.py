@@ -35,9 +35,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import sim_ad_heli as S  # noqa: E402
 
 DT = S.DT
-ECCM = {"게파르트": .40, "롤란트 2": .45, "퉁구스카": .35, "쉴카": .10, "오사-AKM": .30}
-DOPPLER = {"게파르트", "롤란트 2", "퉁구스카"}
-OPTICAL = {"게파르트", "롤란트 2", "퉁구스카", "오사-AKM"}
+ECCM = {"토르": .55, "게파르트": .40, "롤란트 2": .45, "퉁구스카": .35, "쉴카": .10, "오사-AKM": .30}
+DOPPLER = {"게파르트", "롤란트 2", "퉁구스카", "토르"}
+OPTICAL = {"게파르트", "롤란트 2", "퉁구스카", "오사-AKM", "토르"}
 EWK = {
     "AH-64A": dict(jam=.55, chaff_base=.40, chaff=30, rwr_lock=1.0, rwr_launch=.70, gen=2),
     "Mi-24V": dict(jam=0.0, chaff_base=.25, chaff=0, rwr_lock=.80, rwr_launch=0.0, gen=1),
@@ -213,7 +213,7 @@ def run_once(ad, kind, ew, profile, d0, da, attack_t, rng, use_ew=True, night=Fa
     return h, shots
 
 
-ADS = ["게파르트", "쉴카", "퉁구스카", "롤란트 2", "오사-AKM"]
+ADS = ["게파르트", "쉴카", "퉁구스카", "롤란트 2", "오사-AKM", "토르"]
 
 
 def table(kind, profile, d0, da, attack_t, night=False, N=2000):

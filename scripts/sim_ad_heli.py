@@ -39,6 +39,7 @@ AD = {
     "M163": dict(search=None, track=None, acq=None, gun=("M", 1500, 50, 60), msl=None),
     "스트렐라-10M2": dict(search=None, track=None, acq=None, gun=None, msl=("9M37M", 5000, 400, 8, False)),
     "오사-AKM": dict(search=(20000, 2.0), track=14000, acq=2.0, gun=None, msl=("9M33M3", 10000, 500, 6, True)),
+    "토르": dict(search=(25000, 1.0), track=15000, acq=1.4, gun=None, msl=("9M330", 12000, 650, 8, True)),
     "채퍼럴": dict(search=None, track=None, acq=None, gun=None, msl=("MIM-72G", 5000, 400, 8, False)),
 }
 GUNTAB = {  # 거리(m) → 발당 명중률
@@ -50,6 +51,7 @@ GUNTAB = {  # 거리(m) → 발당 명중률
 MSL = {  # 유도 성공(근, 원), 직격 비율, 신관, 직격 HP, 근접 HP 범위, 저고도 신관
     "Roland": ((.75, .55), .40, .85, 395, (155, 295), None),
     "9M311": ((.65, .50), .35, .70, 415, (185, 285), .50),
+    "9M330": ((.80, .60), .40, .85, 440, (190, 330), .80),
     "9M33M3": ((.70, .50), .35, .80, 450, (200, 340), .70),
     "9M37M": ((.60, .60), .50, .80, 375, (140, 245), None),
     "MIM-72G": ((.65, .65), .50, .80, 360, (130, 245), None),
