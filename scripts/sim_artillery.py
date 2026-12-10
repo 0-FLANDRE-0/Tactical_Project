@@ -100,7 +100,7 @@ def run(mission, veh, observed, N=3000, seed=1989):
     return kills / N, hp_lost / N, mods / N, direct_hits / N, mob / N
 
 
-if __name__ == "__main__":
+if __name__ == "__main__" and "dpicm" not in __import__("sys").argv:
     for observed in (True, False):
         print(f"\n### {'관측 사격(조정)' if observed else '좌표 사격(비관측)'} — 4대 대열 기준, 회당 평균")
         print("| 임무 | 표적 | 격파(4대 중) | HP 손실 평균 | 외부 모듈 손상 횟수 | 기동 불능 | 직격 |")
@@ -109,3 +109,73 @@ if __name__ == "__main__":
             for v in VEH:
                 k, h, m, d, mb = run(ms, v, observed)
                 print(f"| {ms} | {v} | {k:.2f} | {h*100:.0f}% | {m:.1f} | {mb:.2f} | {d:.2f} |")
+
+
+# ---- DPICM / 자탄 (ARTILLERY.md §1-E, 2026-12-11 초안) ----
+# 탄: (일제당 탄 수 기본, 자탄 수, 패턴 반축 a,b m, 자탄 상부 CE, 자탄 관통 피해 HP, 치명 사고 확률, 불발률, 포 산포 비율)
+DPICM = {
+    "155mm M483A1 (자탄 88)": (88, 50, 50, 65, 60, .03, .03, .0025),
+    "152mm 3-O-23 (자탄 42, 잠정)": (42, 45, 45, 60, 55, .03, .05, .0025),
+    "MLRS M26 (자탄 644)": (644, 100, 50, 85, 70, .04, .05, .01),
+}
+FOOT = {"M113A2": (2.7, 4.9), "BMP-2": (3.2, 6.7), "M2/M2A1 브래들리": (3.2, 6.5), "M2A2 브래들리": (3.2, 6.5), "T-72B(1989)": (3.6, 6.9)}
+ROOF_ERA = {"T-72B(1989)": .35}   # UPPER_ARMOR: K5 지붕 피복 35%, +460 CE
+
+
+def run_dpicm(kind, rounds, salvos, rng_m, veh, observed, N=3000, seed=7):
+    rng = random.Random(seed)
+    nsub, a, b, ce, dmg, fatal, dud, disp = DPICM[kind]
+    side, top, hp0 = VEH[veh]
+    fw, fl = FOOT[veh]
+    kills = pens = 0.0
+    for _ in range(N):
+        pos = [(-75 + 50 * i, 0.0) for i in range(4)]
+        hp = [hp0] * 4
+        dead = [False] * 4
+        aim = 60.0 if observed else 80.0
+        for _s in range(salvos):
+            ax, ay = rng.gauss(0, aim), rng.gauss(0, aim)
+            for _r in range(rounds):
+                cx, cy = ax + rng.gauss(0, disp * rng_m), ay + rng.gauss(0, disp * rng_m)
+                for i, (vx, vy) in enumerate(pos):
+                    # 차량 윗면에 떨어지는 자탄 수 ≈ 자탄 수 × (윗면 넓이 / 패턴 넓이), 차량이 패턴 안일 때
+                    if ((vx - cx) / a) ** 2 + ((vy - cy) / b) ** 2 > 1:
+                        continue
+                    lam = nsub * (1 - dud) * fw * fl / (math.pi * a * b)
+                    k = 0
+                    L, p = math.exp(-lam), 1.0   # 포아송
+                    u = rng.random()
+                    while True:
+                        p *= rng.random()
+                        if p < L:
+                            break
+                        k += 1
+                    for _h in range(k):
+                        c = top + (460 if rng.random() < ROOF_ERA.get(veh, 0) else 0)
+                        if ce > c:
+                            pens += 1
+                            hp[i] -= dmg
+                            if rng.random() < fatal:
+                                dead[i] = True
+            if observed:
+                aim *= .6
+        kills += sum(d or h <= 0 for d, h in zip(dead, hp))
+    return kills / N, pens / N
+
+
+def dpicm_table():
+    print("\n### DPICM 자탄 — 4대 대열, 관측 / 좌표 사격 (격파 · 자탄 관통 횟수, 회당)")
+    print("| 임무 | M113A2 | BMP-2 | M2A2 | T-72B(1989) |\n|---|---|---|---|---|")
+    for lab, kind, rounds, salvos, rng_m in (("155mm DPICM 6문 × 3일제 (10km)", "155mm M483A1 (자탄 88)", 6, 3, 10000),
+                                             ("152mm 자탄탄 6문 × 3일제 (10km)", "152mm 3-O-23 (자탄 42, 잠정)", 6, 3, 10000),
+                                             ("MLRS 1대 12발 (25km)", "MLRS M26 (자탄 644)", 12, 1, 25000)):
+        cells = []
+        for v in ("M113A2", "BMP-2", "M2A2 브래들리", "T-72B(1989)"):
+            k1, p1 = run_dpicm(kind, rounds, salvos, rng_m, v, True)
+            k0, p0 = run_dpicm(kind, rounds, salvos, rng_m, v, False)
+            cells.append(f"{k1:.2f} · {p1:.1f} / {k0:.2f} · {p0:.1f}")
+        print(f"| {lab} | " + " | ".join(cells) + " |")
+
+
+if __name__ == "__main__" and "dpicm" in __import__("sys").argv:
+    dpicm_table()
