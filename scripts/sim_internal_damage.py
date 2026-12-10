@@ -426,7 +426,11 @@ def rf_path(r):
 # 한쪽 면만 다른 탄약 (2026-12-10 사용자): 에이브럼스 우측 중앙 뒤쪽 절반(격벽 — 치명 낮음), 레오2 우측 앞쪽
 SIDE_AMMO = {("에이브럼스", "우측", "중앙뒤"): ("중간", "낮음"), ("에이브럼스", "좌측", "중앙뒤"): ("없음", "낮음"),
              ("에이브럼스", "우측", "중앙앞"): ("없음", "낮음"), ("에이브럼스", "좌측", "중앙앞"): ("없음", "낮음"),
-             ("레오파르트 2", "우측", "앞쪽"): ("중간~높음", "중간~높음"), ("레오파르트 2", "좌측", "앞쪽"): ("낮음", "중간")}
+             ("레오파르트 2", "우측", "앞쪽"): ("중간~높음", "중간~높음"), ("레오파르트 2", "좌측", "앞쪽"): ("낮음", "중간"),
+             ("소련 자동장전", "좌측", "앞쪽"): ("낮음", "높음")}
+# 연료·탄약 결합 사건 (2026-12-10 사용자): 소련 우측 차체 앞쪽 = 연료탱크 겸용 탄 랙 → 한 번의 판정
+# (등급, 치명 등급): 발생 = 등급 × 점화 × 경로 r 보정(KE는 연료 점화 0.5 대신 탄약 점화 그대로), 치명 아니면 연료 화재로 이어짐
+COMBINED = {("소련 자동장전", "우측", "앞쪽"): ("높음", "높음")}
 
 
 def internal_roll_seg(rng, fam, seg, cls, r, pts=None, mpts=None, side=None):
@@ -438,6 +442,7 @@ def internal_roll_seg(rng, fam, seg, cls, r, pts=None, mpts=None, side=None):
     T = dict(SEG_INT[fam][base])
     if (fam, side, seg) in SIDE_AMMO:
         T["ammo"] = SIDE_AMMO[(fam, side, seg)]
+    comb = COMBINED.get((fam, side, seg))
     pts = {} if pts is None else pts
     light = serious = 0
     for m, g in T["crew"].items():
@@ -455,6 +460,14 @@ def internal_roll_seg(rng, fam, seg, cls, r, pts=None, mpts=None, side=None):
             mods += 1
             if mpts is not None:
                 mpts[name] = min(100, mpts.get(name, 0) + mod_add(rng, frag, k))
+    if comb:
+        ammo, fuel = None, False
+        if rng.random() < AMMO_G[comb[0]] * ign * rp:
+            if rng.random() < FATAL_G[comb[1]]:
+                ammo = "치명"
+            else:
+                fuel = True
+        return light, serious, mods, ammo, fuel
     occ, fat = T["ammo"]
     ammo = None
     if rng.random() < AMMO_G[occ] * ign * rp:
