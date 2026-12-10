@@ -19,7 +19,7 @@ import sim_frontal_bands as S  # noqa: E402
 # ── 시험값: 등급 → 확률 ─────────────────────────────────────────
 # 2026-12-10 3차: 1차(.45/.30/.25/.15/.10/.04)의 0.85배. (2차 0.5배는 부상 점수 도입 전 '사건 수' 기준으로 과대평가해 낮춘 값)
 CREW_G = {"높음": .38, "중간이상": .26, "중간": .21, "중간이하": .13, "낮음": .085, "매우낮음": .034, "낮음~매우낮음": .06, "없음": 0}
-MOD_G = {"높음": .40, "중간": .20, "낮음": .08}
+MOD_G = {"높음": .40, "중간": .20, "낮음": .08, "매우낮음": .03}
 AMMO_G = {"없음": 0, "아주낮음": .03, "낮음": .08, "낮음~중간": .14, "중간": .20, "중간~높음": .28, "높음": .35, "확정": 1.0}
 FATAL_G = {"낮음": .15, "중간": .35, "중간~높음": .50, "높음": .60, "매우높음": .90}
 # 승무원 부상 점수 (2026-12-10 사용자 채택 구조, 수치는 시험값): 0~100, 겉으로는 단계
@@ -31,6 +31,26 @@ def inj_mult(frag):
     """부상 세기 = 0.7 + 0.4 × 파편 계수. 파편 계수는 '맞을 확률'에 주로 쓰고, 세기 차이는 완만하게."""
     return .7 + .4 * frag
 EFF = {"정상": 1.0, "경상": .85, "중상": .65}  # 능력 배율(단계별)
+
+
+# 모듈 손상 점수 (2026-12-10): 0~100, 단계 경계. 새로 맞으면 단계 분포 경미40/중간30/심각20/상실10에 맞춘 양을 더한다.
+MOD_STAGES = [(85, "기능상실"), (60, "심각"), (35, "중간"), (15, "경미"), (0, "정상")]
+MOD_ADD = [(.40, 15, 35), (.30, 35, 60), (.20, 60, 85), (.10, 85, 100)]
+
+
+def mod_state(pt):
+    for lo, name in MOD_STAGES:
+        if pt >= lo:
+            return name
+
+
+def mod_add(rng, frag, rf):
+    u = rng.random()
+    for p, a, b in MOD_ADD:
+        if u < p:
+            return rng.uniform(a, b) * inj_mult(frag) / inj_mult(.8) * min(1.0, rf / 1.0)
+        u -= p
+    return 100
 
 
 def inj_state(pts):
@@ -94,9 +114,9 @@ def crew_weights(sys_, face):
 # ── 모듈 면별 가중 (정본 §4-B) ───────────────────────────────────
 MODS = {
     "차체 전면": {"주행장치": "중간", "관측장비": "낮음"},
-    "포탑 전면": {"주포": "높음", "사격통제": "높음", "관측장비": "중간", "선회장치": "낮음"},
+    "포탑 전면": {"주포/약실": "중간", "사격통제": "높음", "관측장비": "중간", "선회장치": "낮음"},  # 주포/약실 높음→중간 (2026-12-10)
     "차체 측면": {"주행장치": "높음", "엔진": "중간", "선회장치": "낮음"},
-    "포탑 측면": {"선회장치": "중간", "사격통제": "중간", "관측장비": "중간", "주포": "낮음"},
+    "포탑 측면": {"선회장치": "중간", "사격통제": "중간", "관측장비": "중간", "주포/약실": "매우낮음"},  # 낮음→매우낮음
     "차체 후면": {"엔진": "높음", "주행장치": "중간"},
     "포탑 후면": {"선회장치": "중간", "사격통제": "낮음"},
 }
@@ -148,7 +168,7 @@ SPALL = {None: dict(crew=1.0, inj=1.0, mod=1.0),
          "부분": dict(crew=.80, inj=.95, mod=.90)}   # 부분 내장재
 
 
-def internal_roll(rng, fam, face, cls, r, ammo_override=None, pts=None, liner=None):
+def internal_roll(rng, fam, face, cls, r, ammo_override=None, pts=None, liner=None, mpts=None):
     """한 번의 관통에 대한 세 계통 독립 판정.
     pts: 승무원별 부상 점수 dict(누적, 갱신됨). None이면 이번 피격만 본다.
     반환: (이번에 경상 이상이 된 수, 이번에 중상이 된 수, 모듈 피해 수, 탄약 결과)"""
@@ -169,7 +189,12 @@ def internal_roll(rng, fam, face, cls, r, ammo_override=None, pts=None, liner=No
                     serious += 1
                 else:
                     light += 1
-    mods = sum(1 for g in MODS[mod_face(face)].values() if rng.random() < MOD_G[g] * frag * rf * L["mod"])
+    mods = 0
+    for name, g in MODS[mod_face(face)].items():
+        if rng.random() < MOD_G[g] * frag * rf * L["mod"]:
+            mods += 1
+            if mpts is not None:
+                mpts[name] = min(100, mpts.get(name, 0) + mod_add(rng, frag, rf))
     occ, fat = ammo_override or F["ammo"][face]
     p = 1.0 if occ == "확정" else AMMO_G[occ] * ign * rf
     ammo = None
@@ -253,6 +278,7 @@ def duel(rnd, tgt, skill, trials, rng, cap=60, liner=None):
     for _ in range(trials):
         hp = hp0
         pts = {}
+        mpts = {}
         cov = {z[0]: z[4] for z in Z}
         dead_by = None
         hp_dead_at = None
@@ -288,7 +314,7 @@ def duel(rnd, tgt, skill, trials, rng, cap=60, liner=None):
                 ov = band_ammo(fam, name) if face == "차체 전면" else None
                 if dead_by is None:
                     res["pens"] += 1
-                    lt, se, mo, am = internal_roll(rng, fam, face, cls, r, ov, pts, liner)
+                    lt, se, mo, am = internal_roll(rng, fam, face, cls, r, ov, pts, liner, mpts)
                     res["crew_l"] += lt
                     res["crew_s"] += se
                     res["mods"] += mo
@@ -302,6 +328,9 @@ def duel(rnd, tgt, skill, trials, rng, cap=60, liner=None):
                     dead_by = ("HP", n)
             if dead_by and hp_dead_at:
                 break
+        for mn, v in mpts.items():
+            res["m_" + mod_state(v)] = res.get("m_" + mod_state(v), 0) + 1
+        res["gun_out"] = res.get("gun_out", 0) + (mod_state(mpts.get("주포/약실", 0)) == "기능상실")
         for m in CREWS[FAMILY[fam]["crew"]]:
             res["st_" + inj_state(pts.get(m, 0))] = res.get("st_" + inj_state(pts.get(m, 0)), 0) + 1
         if hp_dead_at:
@@ -328,6 +357,11 @@ def part_b(rng, T=4000):
 
 
 def part_c(rng, T=4000):
+    print("\n격파 시점 모듈 상태(대당 평균 개수: 경미/중간/심각/기능상실), 주포/약실 기능상실 비율:")
+    rng2 = random.Random(7)
+    for rnd, tgt in S.MATCHUPS:
+        x = duel(rnd, tgt, "전문", T, rng2)
+        print(f"  {rnd} → {tgt}: " + "/".join(f"{x.get('m_'+k,0)/T:.2f}" for k in ("경미", "중간", "심각", "기능상실")) + f"  주포/약실 상실 {x.get('gun_out',0)/T*100:.1f}%")
     print("\n## C. 스폴라이너 비교 — 3BM32 → Leopard 2A4 C 정면(전문), 라이너만 바꿈")
     print("| 라이너 | 격파 시점 부상자(경상+중상) | 중상 | 관통당 모듈 | 치명 종료 |")
     print("|---|---:|---:|---:|---:|")
