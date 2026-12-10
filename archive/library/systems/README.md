@@ -29,6 +29,9 @@
 - [잔해·관측/선택](combat/WRECK_VISIBILITY.md)
 - [소대·중대 교전 시험 v1 (2026-12-11)](combat/PLATOON_TEST_2026-12-11.md) — 관측·사격·연막·이탈 규칙의 다수 차량 검증, 소련 전차 발사기 사전 연막 역효과 발견
 
+## 포병
+- [포병·로켓·전술 미사일 — 범위와 목록](artillery/ARTILLERY.md) — 2026-12-11: **맵 안 유닛**(WARNO·Broken Arrow 방식, 전술 미사일 포함) 결정. 목록 초안, 수치 미정.
+
 ## 운용·지도·항공
 - [**지상 차량 관측 — 식별 3단계·관측 채널·포수/전차장 분리**](observation/GROUND_OBSERVATION.md) — 2026-12-10 구조·채널 거리·날씨·시간 누적 확정, 탐지:분류:식별 거리 1:0.5:0.3. 표적 크기·열 등급·열 역전은 2026-12-11 확정. 연막은 [연막·차폐제](observation/SMOKE_OBSCURANTS.md). 코드 미구현.
 - [장전·탄약 이동·보급/비용/편성](logistics/RELOAD_AMMO_SUPPLY.md)
