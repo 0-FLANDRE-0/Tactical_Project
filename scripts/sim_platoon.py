@@ -78,6 +78,8 @@ class U:
             self.m_reload_until = 0.0
             self.guiding = None
         self.ac_t = 0.0
+        self.stress, self.st_last = 0.0, -99.0
+        self.last_arty = -99.0
 
     @property
     def alive(self):
@@ -109,6 +111,107 @@ def smoke_on_line(smokes, a, b, t):
 
 def dist(a, b):
     return math.hypot(a.x - b.x, a.y - b.y)
+
+
+# ---- 스트레스 (MODULE_CREW_AMMO_INCIDENTS §8.5·8.5-B·8.6·8.7, 차량 하나에 승무원 평균 하나로 단순화) ----
+STRESS_ON = False
+
+
+def stage(u):
+    x = u.stress
+    return 0 if x < 20 else 1 if x < 40 else 2 if x < 60 else 3 if x < 80 else 4
+
+
+def spd(u):
+    return D.STAGE_SPEED[stage(u)] if STRESS_ON else 1.0
+
+
+def prec(u):
+    return D.STAGE_PREC[stage(u)] if STRESS_ON else 1.0
+
+
+def add_stress(u, amt, t, cap=100.0):
+    if not STRESS_ON or not u.alive:
+        return
+    if u.stress < cap:
+        u.stress = min(cap, u.stress + amt)
+    u.st_last = t
+
+
+def recover(u):
+    if STRESS_ON and u.alive and u.stress >= 40 and u.st_last > -98:
+        rate = 22.5 if u.stress >= 80 else 9.0
+        u.stress = max(40.0, u.stress - rate / 60 * DT)
+
+
+# ---- 포병 (ARTILLERY.md §1-B·1-C·1-E, sim_artillery 값) ----
+import sim_artillery as AR  # noqa: E402
+SIDE_CE = {"M1A1 HA": 270, "M2A2": 65, "T-72B (1989)": 180, "BMP-2": 20}
+TOP_CE = {"M1A1 HA": 40, "M2A2": 20, "T-72B (1989)": 40, "BMP-2": 5}
+FOOT = {"tank": (3.6, 7.0), "ifv": (3.2, 6.6)}
+
+
+def arty_salvo(rng, units, aims, shell, per_aim, aim_sig, t, log, dpicm=None, surprise=False):
+    """aims: 조준점 목록, per_aim: 조준점마다 발수. HE: 파편·직격·모듈·스트레스. dpicm: sim_artillery.DPICM 키."""
+    R50, mx, n, near_d, top_th, direct, disp = AR.SHELL[shell]
+    for (ax0, ay0) in aims:
+        ax, ay = ax0 + rng.gauss(0, aim_sig), ay0 + rng.gauss(0, aim_sig)
+        for _g in range(per_aim):
+            bx, by = ax + rng.gauss(0, disp * 10000), ay + rng.gauss(0, disp * 10000)
+            for u in units:
+                if not u.alive:
+                    continue
+                r = math.hypot(bx - u.x, by - u.y)
+                sur = 2 if (surprise or t - u.last_arty > 30) else 1
+                nearf = 1.0 if r <= R50 else max(0.0, 1 - (r - R50) / (2 * R50))
+                if nearf > 0:
+                    add_stress(u, AR.ST_BASE[shell] * nearf * sur, t, cap=79)
+                    u.last_arty = t
+                if dpicm:
+                    nsub, a, b, ce, dmg, fatal, dud, _ = AR.DPICM[dpicm]
+                    if ((u.x - bx) / a) ** 2 + ((u.y - by) / b) ** 2 <= 1:
+                        fw, fl = FOOT[u.kind]
+                        lam = nsub * (1 - dud) * fw * fl / (math.pi * a * b)
+                        k, L, pp = 0, math.exp(-lam), 1.0
+                        while True:
+                            pp *= rng.random()
+                            if pp < L:
+                                break
+                            k += 1
+                        for _h in range(k):
+                            c = TOP_CE[u.name] + (460 if u.name == "T-72B (1989)" and rng.random() < .35 else 0)
+                            if ce > c:
+                                u.hp -= dmg
+                                log["pen"]["DPICM"] = log["pen"].get("DPICM", 0) + 1
+                                add_stress(u, 10, t)
+                                for m in ("포수", "전차장", "조종수"):
+                                    if rng.random() < .38 * .5 * .6:   # 약한 HEAT ×0.6
+                                        u.inj[m] = u.inj.get(m, 0) + rng.uniform(10, 75)
+                                if rng.random() < fatal:
+                                    kill(u, log, "DPICM")
+                            else:
+                                add_stress(u, 2, t)
+                        if u.hp <= 0:
+                            kill(u, log, "DPICM")
+                    continue
+                if abs(bx - u.x) <= 1.6 and abs(by - u.y) <= 3.4 and TOP_CE[u.name] <= top_th:
+                    u.hp -= direct
+                    add_stress(u, 10, t)
+                    if u.hp <= 0:
+                        kill(u, log, shell)
+                    continue
+                p = AR.p_hit(shell, r)
+                if p <= 0:
+                    continue
+                if AR.frag_ce(shell, r) > SIDE_CE[u.name]:
+                    u.hp -= near_d * p
+                    if u.hp <= 0:
+                        kill(u, log, shell)
+                for m in ("관측장비", "사격통제", "기관총", "주행장치"):
+                    if rng.random() < .3 * p:
+                        u.mods[m] = u.mods.get(m, 0) + rng.uniform(15, 45)
+                        if m == "주행장치" and rng.random() < .3:
+                            u.immobile = True
 
 
 # 지형 (v2): 능선(가로선 y) + 얕은 숲(직사각형). GROUND_OBSERVATION §4-H 초안.
@@ -187,7 +290,8 @@ def observe(o, tg, t, smokes, shared):
         o.stage[id(tg)] = (st, prog)
         return
     qual = (.5 if o.moving else 1.0) * (2.0 if (st == 0 and tg.moving) else 1.0)
-    need = [4, 3, 4][st] * (.5 + 1.5 * (d / D_) ** 2) / (OBS_SPD * qual)
+    obsm = {"정상": 1.0, "경미": .9, "중간": .75, "심각": .5, "기능상실": .3}.get(I.mod_state(o.mods.get("관측장비", 0)), 1.0)
+    need = [4, 3, 4][st] * (.5 + 1.5 * (d / D_) ** 2) / (OBS_SPD * qual * spd(o) * obsm)
     prog += DT
     if prog >= need:
         st, prog = st + 1, 0.0
@@ -202,7 +306,7 @@ def sigma_gun(sh, tg, sm_lrf_lost, v):
         s *= lead
     s *= D.MOD_SIGMA[I.mod_state(sh.mods.get("주포/약실", 0))] * D.FCS_S[I.mod_state(sh.mods.get("사격통제", 0))]
     gun_inj = D.INJ_EFF_A[I.inj_state(sh.inj.get("포수", 0))]
-    s /= gun_inj
+    s /= gun_inj * prec(sh)
     if sm_lrf_lost:
         sv = RANGE_ERR * d * 9.81 * d / v ** 2
         s = math.sqrt(s * s + .5 * sv * sv)
@@ -243,6 +347,7 @@ def hit_tank(rng, sh, tg, rnd_kind, P, base, cal, sig, cls, log, wpn, glacis_k=1
         r = (P - ce) / P
         tg.hp -= base * A.heat_mult(r)
     log["pen"][wpn] = log["pen"].get(wpn, 0) + 1
+    add_stress(tg, 10, log.get("t", 0))
     face = "포탑 전면" if name == "포탑" else "차체 전면"
     ov = I.band_ammo(tg.t["fam"], name) if face == "차체 전면" else None
     _, _, _, am = I.internal_roll(rng, tg.t["fam"], face, cls, r, ov, tg.inj, None, tg.mods)
@@ -264,6 +369,7 @@ def hit_ifv(rng, sh, tg, rnd_kind, P, base, sig, log, wpn):
     if P <= R:
         return
     log["pen"][wpn] = log["pen"].get(wpn, 0) + 1
+    add_stress(tg, 10, log.get("t", 0))
     mult = {"KE": .98, "HEAT": 1.3, "ATGM": 1.3, "AC": 1.0}[rnd_kind]
     tg.hp -= base * mult
     frag, ign = IFV_CLS[rnd_kind]
@@ -287,6 +393,10 @@ def hit_ifv(rng, sh, tg, rnd_kind, P, base, sig, log, wpn):
 
 def kill(tg, log, wpn):
     if not tg.dead:
+        own = SIDES.get(tg.side, ([], []))[0]
+        for f in own:
+            if f is not tg and f.alive:
+                add_stress(f, 6 if dist(f, tg) <= 300 else 3, log.get("t", 0))
         tg.dead = True
         log["kill"][wpn] = log["kill"].get(wpn, 0) + 1
 
@@ -329,7 +439,7 @@ def lay_smoke(u, t, smokes):
     smokes.append(dict(x=u.x, y=u.y + dy, w=w, kind=kind, t0=t + form, t1=t + form + dur))
 
 
-def battle(rng, pre_smoke=True, west_smoke=True, start=3000, n_t=4, n_b=3, terrain=None, smoke_mode=None):
+def battle(rng, pre_smoke=True, west_smoke=True, start=3000, n_t=4, n_b=3, terrain=None, smoke_mode=None, arty=None):
     global SMOKE_MODE
     TERRAIN.update(terrain or dict(ridges=[], forests=[]))
     if smoke_mode:
@@ -343,10 +453,30 @@ def battle(rng, pre_smoke=True, west_smoke=True, start=3000, n_t=4, n_b=3, terra
     SIDES["W"], SIDES["E"] = (W, E), (E, W)
     crest_hold = {}
     smokes, missiles = [], []
-    log = dict(pen={}, kill={}, presmoke=False)
+    log = dict(pen={}, kill={}, presmoke=False, t=0.0)
     pre_done = False
+    arty = arty or {}
+    w_call = None
     t = 0.0
     while t < TMAX:
+        log["t"] = t
+        # 소련 준비 사격: 좌표 사격(방어선 추정 위치), 3개 포대가 -200/0/+200을 나눠 맡음
+        prep = arty.get("east_prep")
+        if prep and any(abs(t - ts) < DT / 2 for ts in prep["times"]):
+            arty_salvo(rng, W, [(-200, 0), (0, 0), (200, 0)], prep["shell"], prep["per"], 80.0, t, log)
+        # 서방 대응 사격: 소련 차량을 분류하면 호출, 지연 후 관측 사격 3일제
+        wf = arty.get("west")
+        if wf and w_call is None and any(u.alive and any(o.stage.get(id(u), (0,))[0] >= 2 for o in W if o.alive) for u in E):
+            w_call = t + wf["delay"]
+            w_n = 0
+        if wf and w_call is not None and w_n < wf["salvos"] and t >= w_call + w_n * wf["gap"]:
+            tgts = [u for u in E if u.alive and u.retreat_t is None and any(o.stage.get(id(u), (0,))[0] >= 2 for o in W if o.alive)]
+            if tgts:
+                cx = sum(u.x for u in tgts) / len(tgts); cy = sum(u.y for u in tgts) / len(tgts)
+                arty_salvo(rng, E, [(cx, cy)], wf["shell"], wf["guns"], 60.0 * .6 ** w_n, t, log, dpicm=wf.get("dpicm"))
+            w_n += 1
+        for u in W + E:
+            recover(u)
         # 사전 연막
         adv = not TERRAIN["ridges"] or all(not u.alive or u.y < TERRAIN["ridges"][0] - CREST or u.retreat_t is not None
                                             for u in E) or (crest_hold.get("go") is not None and t >= crest_hold["go"]) \
@@ -414,7 +544,7 @@ def battle(rng, pre_smoke=True, west_smoke=True, start=3000, n_t=4, n_b=3, terra
             if terrain_los(sh, tg)[0]:
                 lost = m["t_hit"] - 1.0 if lost is None else lost
             a = sh.t["atgm"]
-            sig = a["sig"] + .03 * m["d"] / 1000
+            sig = (a["sig"] + .03 * m["d"] / 1000) / prec(sh)
             if tg.moving:
                 sig *= 1.2
             if lost is not None:
@@ -504,7 +634,7 @@ def fire_tank(rng, sh, vis, t, smokes, log):
         if sh.moving:  # 짧은 정지
             settle = D.FCS_GEN[sh.t["fcs"]][3]
             sh.halt_until = t + settle + .5
-        sh.aim_t = t + settle
+        sh.aim_t = t + settle / spd(sh) + (1.5 if STRESS_ON and stage(sh) >= 3 else 0)
         return
     if t < sh.aim_t or sh.moving:
         return
@@ -559,7 +689,7 @@ def fire_ifv(rng, sh, vis, t, smokes, missiles, log):
             return
         d = dist(sh, tg)
         P = c["ke10"] + (c["ke2k"] - c["ke10"]) * min(1, d / 2000)
-        sig = d / 1000 * c["sig"] * (1.3 if tg.moving else 1.0) * (2.3 if sh.moving else 1.0)
+        sig = d / 1000 * c["sig"] * (1.3 if tg.moving else 1.0) * (2.3 if sh.moving else 1.0) / prec(sh)
         if sm:
             sv = RANGE_ERR * d * 9.81 * d / c["v"] ** 2
             sig = math.sqrt(sig * sig + .5 * sv * sv)
@@ -583,10 +713,13 @@ def summary(label, runs, **kw):
         outW += sum(u.out or (u.retreat_t is not None and not u.dead) for u in W)
         outE += sum(u.out or (u.retreat_t is not None and not u.dead) for u in E)
         tt += t
+        stW = sum(u.stress for u in W if u.alive) / max(1, sum(u.alive for u in W))
+        res["_stW"] = res.get("_stW", 0) + stW
         for k, v in log["kill"].items():
             kil[k] = kil.get(k, 0) + v
     n = runs
-    rs = " · ".join(f"{k} {v/n*100:.0f}%" for k, v in sorted(res.items()))
+    stw = res.pop("_stW", 0) / n
+    rs = " · ".join(f"{k} {v/n*100:.0f}%" for k, v in sorted(res.items())) + (f" (끝날 때 서방 평균 스트레스 {stw:.0f})" if STRESS_ON else "")
     ks = ", ".join(f"{k} {v/n:.2f}" for k, v in sorted(kil.items(), key=lambda x: -x[1]))
     print(f"| {label} | {rs} | {lossW/n:.2f} / {outW/n:.2f} | {lossE/n:.2f} / {outE/n:.2f} | {tt/n:.0f}초 | {ks} |", flush=True)
 
@@ -594,9 +727,33 @@ def summary(label, runs, **kw):
 RIDGE = dict(ridges=[1000.0], forests=[])
 RIDGE_FOREST = dict(ridges=[1000.0], forests=[(-450, -150, 300, 650), (150, 450, 200, 500)])
 
+def arty_main(N):
+    global STRESS_ON
+    globals()["TMAX"] = 600
+    E_PREP = dict(shell="152mm", per=6, times=[40.0, 55.0, 70.0])          # 152mm 대대(포대 3 × 6문) 3일제, 능선 넘기 직전
+    W_HE = dict(shell="155mm", guns=6, salvos=3, gap=15.0, delay=45.0)     # 155mm 포대 6문, 호출 45초 뒤 관측 사격
+    W_DP = dict(W_HE, dpicm="155mm M483A1 (자탄 88)")
+    cases = [("포병 없음, 스트레스 없음", {}, False), ("포병 없음 (스트레스 켬)", {}, True),
+             ("소련 152mm 대대 준비 사격", dict(east_prep=E_PREP), True),
+             ("서방 155mm 포대 고폭 대응", dict(west=W_HE), True),
+             ("서방 155mm 포대 DPICM 대응", dict(west=W_DP), True),
+             ("양쪽 (소련 준비 + 서방 DPICM)", dict(east_prep=E_PREP, west=W_DP), True)]
+    for lab, nt, nb, n in (("소대 1:1 (T-72B 4 + BMP-2 3)", 4, 3, N), ("중대 3:1 (T-72B 10 + BMP-2 9)", 10, 9, N // 2)):
+        print(f"\n**{lab}** — 능선 1,000m, 1,400m 출현, 연막 판단 규칙")
+        print("| 조건 | 결과 | 서방 격파 / 이탈 | 소련 격파 / 이탈 | 평균 시간 | 무기별 격파(회당) |")
+        print("|---|---|---|---|---|---|")
+        for lab2, ar, st in cases:
+            STRESS_ON = st
+            summary(lab2, n, pre_smoke=True, smoke_mode="rule", start=1400, n_t=nt, n_b=nb, terrain=RIDGE, arty=ar)
+    STRESS_ON = False
+
+
 if __name__ == "__main__":
     N = int(sys.argv[1]) if len(sys.argv) > 1 else 200
     v1 = "v1" in sys.argv
+    if "arty" in sys.argv:
+        arty_main(N)
+        sys.exit()
     if v1:
         print("| 조건 | 결과 | 서방 격파 / 이탈 (6대 중) | 소련 격파 / 이탈 (7대 중) | 평균 시간 | 무기별 격파(회당) |")
         print("|---|---|---|---|---|---|")
