@@ -100,7 +100,7 @@ def run(mission, veh, observed, N=3000, seed=1989):
     return kills / N, hp_lost / N, mods / N, direct_hits / N, mob / N
 
 
-if __name__ == "__main__" and "dpicm" not in __import__("sys").argv:
+if __name__ == "__main__" and not ({"dpicm", "stress"} & set(__import__("sys").argv)):
     for observed in (True, False):
         print(f"\n### {'관측 사격(조정)' if observed else '좌표 사격(비관측)'} — 4대 대열 기준, 회당 평균")
         print("| 임무 | 표적 | 격파(4대 중) | HP 손실 평균 | 외부 모듈 손상 횟수 | 기동 불능 | 직격 |")
@@ -179,3 +179,55 @@ def dpicm_table():
 
 if __name__ == "__main__" and "dpicm" in __import__("sys").argv:
     dpicm_table()
+
+
+# ---- 포격 스트레스 (MODULE_CREW_AMMO_INCIDENTS §8-B 초안, 2026-12-11) ----
+ST_BASE = {"120mm 박격포": 3, "122mm 곡사포": 3, "152mm": 4, "155mm": 4, "203mm": 6, "122mm 로켓(BM-21)": 3}
+ST_CAP = 79   # 포격만으로는 동요(79)까지 — 공황은 관통·부상 같은 실제 피해가 있어야
+
+
+def run_stress(mission, observed, N=2000, seed=11, buttoned=1.0):
+    rng = random.Random(seed)
+    sh, guns, salvos, rng_m = MISSION[mission]
+    R50 = SHELL[sh][0]
+    sg = SHELL[sh][6] * rng_m
+    out = []
+    for _ in range(N):
+        pos = [(-75 + 50 * i, 0.0) for i in range(4)]
+        st = [0.0] * 4
+        aim = 60.0 if observed else 80.0
+        for _s in range(salvos):
+            ax, ay = rng.gauss(0, aim), rng.gauss(0, aim)
+            for _g in range(guns):
+                bx, by = ax + rng.gauss(0, sg), ay + rng.gauss(0, sg)
+                for i, (vx, vy) in enumerate(pos):
+                    r = math.hypot(bx - vx, by - vy)
+                    near = 1.0 if r <= R50 else max(0.0, 1 - (r - R50) / (2 * R50))
+                    if near > 0 and st[i] < ST_CAP:
+                        st[i] = min(ST_CAP, st[i] + ST_BASE[sh] * near * buttoned)
+            if observed:
+                aim *= .6
+        out.extend(st)
+    out.sort()
+    n = len(out)
+    stage = lambda x: 0 if x < 20 else 1 if x < 40 else 2 if x < 60 else 3  # noqa: E731
+    dist = [sum(stage(x) == k for x in out) / n for k in range(4)]
+    return sum(out) / n, out[n // 2], dist
+
+
+if __name__ == "__main__" and "stress" in __import__("sys").argv:
+    print("| 임무 | 관측 사격: 평균 · 중앙값 · 단계 분포(안정/긴장/불안/동요) | 좌표 사격 | 해치 연 차량(×1.5), 관측 |")
+    print("|---|---|---|---|")
+    for ms in MISSION:
+        a = run_stress(ms, True)
+        b = run_stress(ms, False)
+        c = run_stress(ms, True, buttoned=1.5)
+        f = lambda r: f"{r[0]:.0f} · {r[1]:.0f} · " + "/".join(f"{x*100:.0f}" for x in r[2])  # noqa: E731
+        print(f"| {ms} | {f(a)} | {f(b)} | {f(c)} |")
+    # 대대 집중(18문 × 3)
+    MISSION["155mm 대대 18문 × 3일제 (10km)"] = ("155mm", 18, 3, 10000)
+    MISSION["122mm 대대 18문 × 3일제 (10km)"] = ("122mm 곡사포", 18, 3, 10000)
+    for ms in ("155mm 대대 18문 × 3일제 (10km)", "122mm 대대 18문 × 3일제 (10km)"):
+        a = run_stress(ms, True); b = run_stress(ms, False); c = run_stress(ms, True, buttoned=1.5)
+        f = lambda r: f"{r[0]:.0f} · {r[1]:.0f} · " + "/".join(f"{x*100:.0f}" for x in r[2])  # noqa: E731
+        print(f"| {ms} | {f(a)} | {f(b)} | {f(c)} |")
