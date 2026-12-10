@@ -14,11 +14,14 @@ RWR 3단계
 - E = 0.55 × min(1, (거리 ÷ 3km)²) × (1 − ECCM)
 - 추적 획득 시간 ×(1+2E), 추적 중 0.5초마다 상실 E×0.3, 기관포 명중 ×(1−0.5E), 지령유도 성공 ×(1−0.5E)
 채프 (기만체 크기)
-- 발당 추적 상실 = 기본(소형 26mm 15%, 중형 1×1×8in 25%) × (1−ECCM) × 운동계수
+- 발당 추적 상실 = 기본(소형 26mm 25%, 중형 1×1×8in 40%) — 2026-12-10 상향 × (1−ECCM) × 운동계수
 - 운동계수: 도플러 레이더(게파르트·롤란트·퉁구스카)는 헬기 이동 중 ×0.5, 호버 ×1.0 / 비도플러(쉴카·오사) ×1.0
 - 적재: AH-64A M130 30칸 중 채프 15(시험 기본 혼합), Mi-24V 기본 0(옵션 32).
 광학 대체 추적 (주간만): 레이더 추적을 잃으면 게파르트·롤란트·오사·퉁구스카는 1.5초 뒤 광학 추적으로 전환
   (재머·채프 무시, 기관포 ×0.8, 유도 ×0.9). 쉴카는 불가. 야간 조건은 대체 불가.
+RWR 세대: 1 구역형(엄폐 효율 0.60, 판단 지연 1.5초), 2 방위형(0.85, 0.5초), 3 방위+거리형(1.0, 0초, 사거리 밖이면 공격 유지).
+조종사(관측·조종·정신력 같은 값): 육안 발사 확인 × 관측 발견 속도, 엄폐 성공 × 조종 활용률/0.92,
+  회피 중 유도 배율 0.8+(0.92−활용률), 반응 지연 = 조종 반응 지연, 공격 중단 50% × 정신력 스트레스 배율.
 ECCM: 쉴카 10%, 오사 30%, 퉁구스카 35%, 게파르트 40%, 롤란트 45%.
 지령유도 미사일은 비행 중 (시야선 AND 추적) 이 1초 넘게 끊기면 실패.
 실행: python3 scripts/sim_ad_heli_ew.py
@@ -36,18 +39,37 @@ ECCM = {"게파르트": .40, "롤란트 2": .45, "퉁구스카": .35, "쉴카": 
 DOPPLER = {"게파르트", "롤란트 2", "퉁구스카"}
 OPTICAL = {"게파르트", "롤란트 2", "퉁구스카", "오사-AKM"}
 EWK = {
-    "AH-64A": dict(jam=.55, chaff_base=.25, chaff=15, rwr_lock=1.0, rwr_launch=.70),
-    "Mi-24V": dict(jam=0.0, chaff_base=.15, chaff=0, rwr_lock=.80, rwr_launch=0.0),
-    "Mi-24V+채프": dict(jam=0.0, chaff_base=.15, chaff=32, rwr_lock=.80, rwr_launch=0.0),
+    "AH-64A": dict(jam=.55, chaff_base=.40, chaff=15, rwr_lock=1.0, rwr_launch=.70, gen=2),
+    "Mi-24V": dict(jam=0.0, chaff_base=.25, chaff=0, rwr_lock=.80, rwr_launch=0.0, gen=1),
+    "Mi-24V+채프": dict(jam=0.0, chaff_base=.25, chaff=32, rwr_lock=.80, rwr_launch=0.0, gen=1),
 }
 BT = 3000.0
 
+# RWR 세대 (2026-12-10 사용자 방향): 엄폐 반응 효율, 판단 지연(초), 사거리 판단 가능
+RWR_GEN = {1: (.60, 1.5, False), 2: (.85, .5, False), 3: (1.0, 0.0, True)}
+PTS = [0, 15, 30, 45, 60, 75, 90, 100]
+OBS = [.70, .80, .90, 1.0, 1.10, 1.20, 1.40, 1.55]        # 관측: 발견 속도
+UTIL = [.80, .84, .88, .92, .95, .97, .99, 1.0]          # 조종: 성능 활용률
+DELAY = [1.2, 1.0, .8, .6, .5, .4, .3, .25]              # 조종: 반응 지연
+WILL = [1.35, 1.25, 1.12, 1.0, .90, .80, .62, .50]       # 정신력: 스트레스 증가 배율
 
-def run_once(ad, kind, ew, profile, d0, da, attack_t, rng, use_ew=True, night=False):
+
+def pilot(skill):
+    """조종사 능력치 하나(관측·조종·정신력 동일)로 반응 계수."""
+    o = S.lin(skill, PTS, OBS)
+    u = S.lin(skill, PTS, UTIL)
+    return dict(obs=o, hide=u / .92, evade=.8 + (.92 - u), delay=S.lin(skill, PTS, DELAY), abort=.5 * S.lin(skill, PTS, WILL))
+
+
+def run_once(ad, kind, ew, profile, d0, da, attack_t, rng, use_ew=True, night=False, skill=45, gen=None):
     A = S.AD[ad]
     hk = "Mi-24V" if kind.startswith("Mi-24V") else kind
     h = S.Heli(hk, profile, d0, da, attack_t)
     W = EWK[ew]
+    G = RWR_GEN[gen or W.get('gen', 2)]
+    P = pilot(skill)
+    react_ok = lambda: rng.random() < min(1, G[0] * P['hide'])
+    pending = []  # (발동 시각, 반응)
     chaff = W["chaff"] if use_ew else 0
     eccm = ECCM[ad]
     detected = tracked = False
@@ -93,8 +115,8 @@ def run_once(ad, kind, ew, profile, d0, da, attack_t, rng, use_ew=True, night=Fa
                     detected = True
                     E0 = W["jam"] * min(1, (h.d / BT) ** 2) * (1 - eccm) if use_ew else 0
                     acq_t = t + A["acq"] / h.H["tf"] * (1 + 2 * E0)
-                    if use_ew and h.noe and moving:  # 탐색 핑 → 엄폐 우선
-                        h.vis_t = min(h.vis_t, rng.uniform(.5, 2.0))
+                    if use_ew and h.noe and moving and react_ok():  # 탐색 핑 → 엄폐 우선
+                        h.vis_t = min(h.vis_t, rng.uniform(.5, 2.0) + G[1] + P['delay'])
         if detected and not tracked and acq_t is not None and t >= acq_t and vis and h.d < A["track"]:
             tracked, mode = True, "radar"
             if use_ew and rng.random() < W["rwr_lock"]:  # 추적 핑
@@ -102,8 +124,8 @@ def run_once(ad, kind, ew, profile, d0, da, attack_t, rng, use_ew=True, night=Fa
                     chaff -= 1
                     if rng.random() < W["chaff_base"] * (1 - eccm) * (.5 if (ad in DOPPLER and moving) else 1.0):
                         tracked, lost_at = False, t
-                if h.noe and moving:
-                    h.vis_t = min(h.vis_t, rng.uniform(.3, 1.0))
+                if h.noe and moving and react_ok():
+                    h.vis_t = min(h.vis_t, rng.uniform(.3, 1.0) + G[1] + P['delay'])
         # 재머에 의한 추적 상실 (0.5초마다)
         if tracked and mode == "radar" and t >= next_chk:
             next_chk = t + .5
@@ -133,7 +155,7 @@ def run_once(ad, kind, ew, profile, d0, da, attack_t, rng, use_ew=True, night=Fa
                 gs = S.MSL[A["msl"][0]]
                 p_g = gs[0][0] + (gs[0][1] - gs[0][0]) * min(1, f["d"] / A["msl"][1])
                 if evading:
-                    p_g *= .8
+                    p_g *= P['evade'] if t < evade_until else .8
                 if f["mode"] == "radar":
                     p_g *= 1 - .5 * f["E"]
                 else:
@@ -175,15 +197,16 @@ def run_once(ad, kind, ew, profile, d0, da, attack_t, rng, use_ew=True, night=Fa
         # 사격 경보 → 반응
         if use_ew and fired and not h.dead:
             seen = (rng.random() < W["rwr_launch"]) if (fired == "msl" and mode == "radar") else False
-            seen = seen or rng.random() < (.80 if fired == "gun" else .50)
+            seen = seen or rng.random() < min(.95, (.80 if fired == "gun" else .50) * P['obs'])
             if seen:
-                evade_until = t + 3
+                evade_until = t + 3 + G[1] + P['delay']
                 for _ in range(2):
                     if chaff > 0 and tracked and mode == "radar":
                         chaff -= 1
                         if rng.random() < W["chaff_base"] * (1 - eccm) * (.5 if (ad in DOPPLER and moving) else 1.0):
                             tracked, lost_at = False, t
-                if h.phase == "공격" and not warned and rng.random() < .5:
+                out_of_range = G[2] and h.d > .8 * (A["msl"][1] if A["msl"] else A["gun"][1])
+                if h.phase == "공격" and not warned and not out_of_range and rng.random() < P['abort']:
                     h.phase = "이탈"
                 warned = True
         t += DT
@@ -211,7 +234,30 @@ def table(kind, profile, d0, da, attack_t, night=False, N=2000):
         print(f"| {ad} | {res[0][0]:.0f}% → **{res[1][0]:.0f}%** | {res[0][1]:.0f}% → {res[1][1]:.0f}% |")
 
 
+def skill_table(kind, profile, d0, da, attack_t, N=1500):
+    print(f"\n### {kind} {profile}, {da/1000:.1f}km 공격 — 조종사 능력치·RWR 세대별 (격추 / 임무 성공)")
+    cols = [(30, None), (45, None), (75, None), (45, 1), (45, 2), (45, 3)]
+    print("| 방공 | " + " | ".join(f"능력 {sk}" + (f" RWR {g}세대" if g else "") for sk, g in cols) + " |")
+    print("|---|" + "---:|" * len(cols))
+    for ad in ["게파르트", "롤란트 2", "오사-AKM", "퉁구스카"]:
+        cells = []
+        for sk, g in cols:
+            rng = random.Random(1989)
+            dead = ok = 0
+            for _ in range(N):
+                h, _ = run_once(ad, kind, kind, profile, d0, da, attack_t, rng, skill=sk, gen=g)
+                dead += h.dead
+                ok += h.success and not h.dead
+            cells.append(f"{dead/N*100:.0f} / {ok/N*100:.0f}")
+        print(f"| {ad} | " + " | ".join(cells) + " |")
+
+
 if __name__ == "__main__":
+    if "skill" in sys.argv:
+        skill_table("AH-64A", "지형비행", 9000, 5000, 20)
+        skill_table("AH-64A", "지형비행", 9000, 2500, 15)
+        skill_table("Mi-24V", "지형비행", 9000, 2500, 15)
+        sys.exit()
     table("AH-64A", "지형비행", 9000, 5000, 20)
     table("AH-64A", "지형비행", 9000, 5000, 20, night=True)
     table("AH-64A", "지형비행", 9000, 2500, 15)
