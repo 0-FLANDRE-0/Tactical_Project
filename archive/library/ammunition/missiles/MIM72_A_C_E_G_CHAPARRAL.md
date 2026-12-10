@@ -88,3 +88,13 @@
 - [MIM-72 형식별 시커·모터·탄두/생산 개요](https://www.designation-systems.net/dusrm/m-72.html)
 - [MIM-72 탄두·형식 개요](https://weaponsystems.net/system/760-MIM-72%20Chaparral)
 - [M730 차체 참고 자료](https://afvdatabase.com/usa/m730.html)
+
+## 교전 거리·고도 (2026-12-10 사용자 확정)
+
+| 미사일 | 최소 | 최대(유효) | 교전 고도 |
+|---|---:|---:|---|
+| MIM-72A | 0.5km | 6.0km | 15~3000m |
+| MIM-72C/E/G | 0.5km | 6.0km | 15~3000m |
+
+- 공개 자료는 4.8~9km로 편차가 크다. 9km는 미사일 최대 비행거리, 저고도 기동 표적 상대 유효값은 6km로 본다. 4×4km 맵에서 9km는 맵 전체를 덮으므로 채택하지 않음. 실제 IR 락온 거리는 [거리별 수신 IR 규칙](../../systems/air/COUNTERMEASURES_FLARE_IRCCM_ECCM.md)으로 별도 결정.
+- 아래 미정 목록의 '미사일 사거리'는 이 표로 대체된다(속력·기동 한계 등은 여전히 미정).
