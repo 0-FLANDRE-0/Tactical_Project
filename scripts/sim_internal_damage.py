@@ -142,27 +142,34 @@ FAMILY = {
 FACES = ["차체 전면", "포탑 전면", "차체 우측", "포탑 우측", "차체 좌측", "포탑 좌측", "차체 후면", "포탑 후면"]
 
 
-def internal_roll(rng, fam, face, cls, r, ammo_override=None, pts=None):
+# 스폴라이너 (2026-12-10 방향, 수치 시험값): 승무원 맞을 확률·부상 세기·모듈 확률을 낮춘다. 탄약 점화에는 영향 없음.
+SPALL = {None: dict(crew=1.0, inj=1.0, mod=1.0),
+         "완전": dict(crew=.60, inj=.85, mod=.80),   # 현대 아라미드 등 (예: 2A8)
+         "부분": dict(crew=.80, inj=.95, mod=.90)}   # 부분 내장재
+
+
+def internal_roll(rng, fam, face, cls, r, ammo_override=None, pts=None, liner=None):
     """한 번의 관통에 대한 세 계통 독립 판정.
     pts: 승무원별 부상 점수 dict(누적, 갱신됨). None이면 이번 피격만 본다.
     반환: (이번에 경상 이상이 된 수, 이번에 중상이 된 수, 모듈 피해 수, 탄약 결과)"""
     frag, ign = CLASS[cls]
     rf = r_factor(r)
     F = FAMILY[fam]
+    L = SPALL[liner]
     if pts is None:
         pts = {}
     light = serious = 0
     for m, p in crew_weights(F["crew"], face).items():
-        if rng.random() < p * frag * rf:
+        if rng.random() < p * frag * rf * L["crew"]:
             before = inj_state(pts.get(m, 0))
-            pts[m] = min(INJ_CAP, pts.get(m, 0) + rng.uniform(*INJ_RANGE) * inj_mult(frag) * rf)
+            pts[m] = min(INJ_CAP, pts.get(m, 0) + rng.uniform(*INJ_RANGE) * inj_mult(frag) * rf * L["inj"])
             after = inj_state(pts[m])
             if after != before:
                 if after == "중상":
                     serious += 1
                 else:
                     light += 1
-    mods = sum(1 for g in MODS[mod_face(face)].values() if rng.random() < MOD_G[g] * frag * rf)
+    mods = sum(1 for g in MODS[mod_face(face)].values() if rng.random() < MOD_G[g] * frag * rf * L["mod"])
     occ, fat = ammo_override or F["ammo"][face]
     p = 1.0 if occ == "확정" else AMMO_G[occ] * ign * rf
     ammo = None
@@ -236,7 +243,7 @@ def band_ammo(fam, band):
     return None  # 계열 차체 전면 값 사용
 
 
-def duel(rnd, tgt, skill, trials, rng, cap=60):
+def duel(rnd, tgt, skill, trials, rng, cap=60, liner=None):
     P, base, cal = S.ROUNDS[rnd]
     cls = ROUND_CLASS[rnd]
     fam = TGT_FAMILY[tgt]
@@ -281,7 +288,7 @@ def duel(rnd, tgt, skill, trials, rng, cap=60):
                 ov = band_ammo(fam, name) if face == "차체 전면" else None
                 if dead_by is None:
                     res["pens"] += 1
-                    lt, se, mo, am = internal_roll(rng, fam, face, cls, r, ov, pts)
+                    lt, se, mo, am = internal_roll(rng, fam, face, cls, r, ov, pts, liner)
                     res["crew_l"] += lt
                     res["crew_s"] += se
                     res["mods"] += mo
@@ -320,8 +327,31 @@ def part_b(rng, T=4000):
               f"{x.get('st_정상',0)/T:.1f}/{x.get('st_경상',0)/T:.1f}/{x.get('st_중상',0)/T:.1f} | {x['mods']/p:.2f} | {x['fires']/p:.2f}/{x['losses']/p:.2f} |")
 
 
+def part_c(rng, T=4000):
+    print("\n## C. 스폴라이너 비교 — 3BM32 → Leopard 2A4 C 정면(전문), 라이너만 바꿈")
+    print("| 라이너 | 격파 시점 부상자(경상+중상) | 중상 | 관통당 모듈 | 치명 종료 |")
+    print("|---|---:|---:|---:|---:|")
+    for ln in (None, "부분", "완전"):
+        x = duel("3BM32", "Leopard 2A4 C", "전문", T, rng, liner=ln)
+        k = x["kill"] or 1
+        print(f"| {ln or '없음'} | {(x.get('st_경상',0)+x.get('st_중상',0))/T:.1f} | {x.get('st_중상',0)/T:.1f} | {x['mods']/(x['pens'] or 1):.2f} | {x['fatal']/k*100:.0f}% |")
+    print("\n관통 1발당(레오2 포탑 전면, r 20%) 1명 이상 부상 / 중상:")
+    for cls in ("APFSDS-W", "HEAT", "HEP"):
+        row = []
+        for ln in (None, "부분", "완전"):
+            N = 20000
+            c = sv = 0
+            for _ in range(N):
+                lt, se, mo, am = internal_roll(rng, "레오파르트 2", "포탑 전면", cls, .2, liner=ln)
+                c += (lt + se) > 0
+                sv += se > 0
+            row.append(f"{c/N*100:.0f}%/{sv/N*100:.0f}%")
+        print(f"  {cls}: 없음 {row[0]}  부분 {row[1]}  완전 {row[2]}")
+
+
 if __name__ == "__main__":
     rng = random.Random(1989)
     part_a(rng)
     part_a3(rng)
     part_b(rng)
+    part_c(rng)
