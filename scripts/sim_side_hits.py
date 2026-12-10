@@ -22,6 +22,12 @@ SIDE = {  # 차체 측면 KE, 포탑 측면 KE, ERA 형식, 차체 측면 피복
     "T-72B (1989)": (75, 185, "K5", 45, 40),
     "T-80U (1989)": (75, 200, "K5", 50, 45),
 }
+# 2026-12-10 사용자 확정: 차체 측면 길이 방향 장갑 경계(차체 길이 앞에서 비율) → (앞 KE, 뒤 KE)
+HULL_SIDE_SPLIT = {"M1A1 HA": (.47, 90, 35), "Leopard 2A4 C": (.246, 80, 40)}
+# 소련 측면 ERA 피복 앞쪽 위주 (앞 / 중앙 / 뒤, 평균 보존)
+ERA_SEG = {"T-72B (1989)": (100, 50, 0), "T-80U (1989)": (100, 66, 0)}
+_UNUSED = {
+}
 # 측면 길이 구간 (모델 측정, 2026-12-10): 앞쪽 / 중앙(포탑링 2.2m) / 뒤쪽 비율, 포탑 버슬 비율(포탑 길이 대비)
 SEG = {"M1A1 HA": (.33, .28, .39, .29), "Leopard 2A4 C": (.30, .29, .41, .25),
        "T-72B (1989)": (.29, .32, .39, 0.0), "T-80U (1989)": (.29, .32, .39, 0.0)}
@@ -70,13 +76,22 @@ def side_zones(tgt, sigma, phi, phit, sv=None):
     hke, tke, era, hcov, tcov = SIDE[tgt]
     th_s = 90 - a
     fr, ce, re, bus = SEG[tgt]
-    x = hf
-    for seg, r in (("앞쪽", fr), ("중앙", ce), ("뒤쪽", re)):
-        w = hs * r
-        ke, cov = SEG_OVR.get((tgt, "차체", seg), (hke, hcov))
-        p = band(x - cx, x + w - cx, sigma) * band(gc - aim_y, ht - aim_y, sv)
+    bounds = [0, fr, fr + ce, 1.0]
+    split = HULL_SIDE_SPLIT.get(tgt)
+    pieces = []
+    for k, seg in enumerate(("앞쪽", "중앙", "뒤쪽")):
+        a0, a1 = bounds[k], bounds[k + 1]
+        cuts = [a0, a1]
+        if split and a0 < split[0] < a1:
+            cuts = [a0, split[0], a1]
+        for i in range(len(cuts) - 1):
+            mid = (cuts[i] + cuts[i + 1]) / 2
+            ke = (split[1] if mid < split[0] else split[2]) if split else hke
+            cov = ERA_SEG[tgt][k] if tgt in ERA_SEG else hcov
+            pieces.append((seg, cuts[i], cuts[i + 1], ke, cov))
+    for seg, c0, c1, ke, cov in pieces:
+        p = band(hf + hs * c0 - cx, hf + hs * c1 - cx, sigma) * band(gc - aim_y, ht - aim_y, sv)
         out.append((f"차체 {side_name}:{seg}", p, ke / lin(th_s, *ANG), era, cov, lin(th_s, *RIC), f"차체 {side_name}"))
-        x += w
     # 포탑: 포탑링 중심(차체 앞에서 fr + ce/2)에 올리고, 버슬만큼 뒤로 늘어남
     ring = hf + hs * (fr + ce / 2)
     t_front_part = tl * (1 - bus)
