@@ -181,7 +181,7 @@ def p_rect(w, h, s):
     return math.erf(w / 2 / (s * math.sqrt(2))) * math.erf(h / 2 / (s * math.sqrt(2)))
 
 
-def run(rng, terrain, att_side="E", n_att=1, arm_sov="6B2", skill_w=45, skill_e=45, force=False, ifv=0):
+def run(rng, terrain, att_side="E", n_att=1, arm_sov="6B2", skill_w=45, skill_e=45, force=False, ifv=0, at=False):
     random.seed(rng.random())
     T = TERRAIN[terrain]
     att, dfn = make_squads(rng, att_side, terrain, n_att, arm_sov, skill_w, skill_e)
@@ -193,6 +193,24 @@ def run(rng, terrain, att_side="E", n_att=1, arm_sov="6B2", skill_w=45, skill_e=
     log = dict(shots=0, hits=0)
     best_front = min(s.y for s in att)
     progress_t = 0.0
+    # IFV: 공격이 소련이면 BMP-2(HP 500), 서방이면 M2A2(HP 650). 정면 실루엣(대략)
+    IFV_HP = 500 if att_side == "E" else 650
+    IFV_W, IFV_H = (3.15, 2.45) if att_side == "E" else (3.6, 2.97)
+    ifvs = [dict(hp=IFV_HP, x=15.0 + 30 * k, alive=True, fired_t=-99.0) for k in range(ifv)]
+    log["ifv_lost"] = 0
+    # 방어 측 대전차화기 (AT_WEAPONS.md): 소련 방어 = RPG-7(PG-7VL) 1정 + RPG-22 2발, 서방 방어 = 드래곤 II 1기 + AT4 2발
+    at_list = []
+    if at:
+        if att_side == "E":      # 서방 방어
+            at_list = [dict(kind="드래곤 II", who=dfn[3], ammo=3, rng=1000, hp=445, guided=True, reload=20.0, vel=100.0),
+                       dict(kind="AT4", who=dfn[1], ammo=1, rng=300, hp=375, guided=False, reload=0.0, vel=285.0),
+                       dict(kind="AT4", who=dfn[5], ammo=1, rng=300, hp=375, guided=False, reload=0.0, vel=285.0)]
+        else:                    # 소련 방어
+            at_list = [dict(kind="RPG-7 PG-7VL", who=dfn[1], ammo=5, rng=300, hp=390, guided=False, reload=8.0, vel=200.0),
+                       dict(kind="RPG-22", who=dfn[3], ammo=1, rng=250, hp=355, guided=False, reload=0.0, vel=133.0),
+                       dict(kind="RPG-22", who=dfn[6], ammo=1, rng=250, hp=355, guided=False, reload=0.0, vel=133.0)]
+        for a in at_list:
+            a["next"] = 0.0
 
     def is_att(s):
         return id(s) in att_set
@@ -300,12 +318,16 @@ def run(rng, terrain, att_side="E", n_att=1, arm_sov="6B2", skill_w=45, skill_e=
                         break
 
         # ---- IFV 기관포 지원 (공격 측, 30mm/25mm 고폭, 보병 대전차화기 없음 가정) ----
-        for k in range(ifv):
+        for k, V in enumerate(ifvs):
+            if not V["alive"]:
+                continue
+            # 보병 뒤 150m에서 따라오며 엄호. 숲·시가지는 시야가 막혀 그 거리까지 다가와야 쏜다(GROUND_OBSERVATION §4-H)
+            V["y"] = min(min(s.y for s in att) + 150, {"개활지": 1e9, "숲": 150.0, "시가지": 200.0}[terrain])
             key = f"ifv{k}"
             log.setdefault(key, rng.uniform(0, 3))
             if t < log[key]:
                 continue
-            vy = min(s.y for s in att) + 150          # 보병 뒤 150m에서 따라오며 엄호
+            vy = V["y"]
             cand = []
             for f in dfn:
                 if not f.alive:
@@ -318,8 +340,10 @@ def run(rng, terrain, att_side="E", n_att=1, arm_sov="6B2", skill_w=45, skill_e=
             if not cand:
                 log[key] = t + 1.0
                 continue
-            d, tg, seen = min(cand, key=lambda z: z[0])
+            at_men = [c for c in cand if any(a["who"] is c[1] and t - a.get("shot_t", -99) < 15 for a in at_list)]
+            d, tg, seen = min(at_men or cand, key=lambda z: z[0])   # 대전차 사수를 먼저 노림
             log[key] = t + 4.0 * rng.uniform(.8, 1.2)      # 3발 점사, 4초마다
+            V["fired_t"] = t
             for b in range(3):
                 sig = d / 1000 * math.hypot(0.5, 1.0 * (1 if seen else 2))
                 bx, by = tg.x + rng.gauss(0, sig), tg.y + rng.gauss(0, sig)
@@ -333,6 +357,44 @@ def run(rng, terrain, att_side="E", n_att=1, arm_sov="6B2", skill_w=45, skill_e=
                     p = 2 ** (-(r / 3.0) ** 2) * T["exp_def"]
                     if rng.random() < p:                  # 파편 1회(30mm, R50 3m 시험값)
                         frag_wound(f, rng, t, dfn)
+
+        # ---- 방어 측 대전차 사격 ----
+        for a in at_list:
+            w = a["who"]
+            if a["ammo"] <= 0 or t < a["next"] or not w.effective or w.aiding or w.stage() >= 4:
+                continue
+            if w.stage() == 3 and rng.random() < 0.5:     # 제압(동요): 쏠 기회 절반
+                a["next"] = t + 2.0
+                continue
+            live = [V for V in ifvs if V["alive"]]
+            if not live:
+                continue
+            V = min(live, key=lambda V: math.hypot(V["x"] - w.x, V["y"] - w.y))
+            d = math.hypot(V["x"] - w.x, V["y"] - w.y)
+            if d > a["rng"] or (a["guided"] and d < 65):
+                continue
+            a["ammo"] -= 1
+            a["next"] = t + max(a["reload"], 1.0)
+            a["shot_t"] = t
+            w.fired_t = t
+            if a["guided"]:
+                p = 0.75 * (1 - 0.3 * (w.stage() >= 2)) * (0.5 if w.stage() == 3 else 1.0)   # 드래곤: ATGM 규칙 대략
+            else:
+                frac = d / a["rng"]
+                sig = 1.35 * frac * 1.0 * (1 + frac * frac) / 2 * (2.0 if w.stage() == 3 else 1.15 if w.stage() == 2 else 1.0)
+                lead = 3.0 * d / a["vel"] * 0.25                     # IFV는 엄호 중 천천히 움직임(초속 3m)
+                p = p_rect(IFV_W, IFV_H, math.hypot(sig, lead)) * (math.erf(IFV_H / 2 / (sig * math.sqrt(2))) / max(1e-9, math.erf(IFV_H / 2 / (math.hypot(sig, lead) * math.sqrt(2)))))
+                p = min(1.0, p)
+            log.setdefault("at_shots", 0); log["at_shots"] += 1
+            if rng.random() < p:
+                log.setdefault("at_hits", 0); log["at_hits"] += 1
+                V["hp"] -= a["hp"] * 1.30
+                if V["hp"] <= 0:
+                    V["alive"] = False
+                    log["ifv_lost"] += 1
+                    for m in att:
+                        if m.alive:
+                            m.add_stress(10, t)
 
         # ---- 출혈·응급처치 ----
         for side in (att, dfn):
@@ -464,8 +526,10 @@ def summary(label, N, **kw):
     cas_a = cas_d = tt = 0.0
     dead_a = dead_d = 0.0
     hits = shots = 0
+    lost = 0
     for _ in range(N):
         r, t, att, dfn, log = run(rng, **kw)
+        lost += log.get("ifv_lost", 0)
         res[r] = res.get(r, 0) + 1
         cas_a += sum(not s.effective for s in att)
         cas_d += sum(not s.effective for s in dfn)
@@ -474,13 +538,23 @@ def summary(label, N, **kw):
         tt += t
         hits += log["hits"]; shots += log["shots"]
     succ = res.get("공격 성공", 0) / N * 100
-    print(f"| {label} | {succ:.0f}% | {cas_a/N:.1f} ({dead_a/N:.1f}) | {cas_d/N:.1f} ({dead_d/N:.1f}) | {tt/N:.0f}s | {hits/max(1,shots)*100:.1f}% |")
+    ifv_txt = f" | {lost/N:.2f}" if kw.get("ifv") else " | —"
+    print(f"| {label} | {succ:.0f}% | {cas_a/N:.1f} ({dead_a/N:.1f}) | {cas_d/N:.1f} ({dead_d/N:.1f}) | {tt/N:.0f}s | {hits/max(1,shots)*100:.1f}%{ifv_txt} |")
 
 
 if __name__ == "__main__":
-    N = int(sys.argv[1]) if len(sys.argv) > 1 else 100
-    print("| 조건 | 공격 성공 | 공격 측 전투 불능 (사망) | 방어 측 전투 불능 (사망) | 평균 시간 | 명중률 |  ")
-    print("|---|---:|---:|---:|---:|---:|")
+    N = int(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1].isdigit() else 100
+    if "at" in sys.argv:
+        print("| 조건 | 공격 성공 | 공격 측 전투 불능 (사망) | 방어 측 전투 불능 (사망) | 평균 시간 | 소화기 명중률 | IFV 손실 |")
+        print("|---|---:|---:|---:|---:|---:|---:|")
+        for terr in ("개활지", "숲", "시가지"):
+            for side, lab, v in (("E", "소련 + BMP-2", "BMP-2"), ("W", "서방 + M2A2", "M2A2")):
+                summary(f"{terr} · {lab} 1대, 1:1, 대전차화기 없음", N, terrain=terr, att_side=side, ifv=1)
+                summary(f"{terr} · {lab} 1대, 1:1, **대전차화기 있음**", N, terrain=terr, att_side=side, ifv=1, at=True)
+                summary(f"{terr} · {lab} 2대, 2:1, **대전차화기 있음**", N, terrain=terr, att_side=side, n_att=2, ifv=2, at=True)
+        sys.exit()
+    print("| 조건 | 공격 성공 | 공격 측 전투 불능 (사망) | 방어 측 전투 불능 (사망) | 평균 시간 | 명중률 | IFV 손실 |")
+    print("|---|---:|---:|---:|---:|---:|---:|")
     for terr in ("개활지", "숲", "시가지"):
         for att_side, lab in (("E", "소련 분대 → 서방 분대"), ("W", "서방 분대 → 소련 분대")):
             summary(f"{terr} · {lab} 1:1", N, terrain=terr, att_side=att_side, n_att=1)
