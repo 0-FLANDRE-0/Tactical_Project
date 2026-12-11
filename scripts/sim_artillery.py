@@ -64,7 +64,7 @@ def run(mission, veh, observed, N=3000, seed=1989):
         hp = [hp0] * 4
         modc = [0] * 4
         mobk = [False] * 4
-        aim = 60.0 if observed else 80.0
+        aim = 40.0 if observed else 50.0
         for s in range(salvos):
             ax, ay = rng.gauss(0, aim), rng.gauss(0, aim)
             for _g in range(guns):
@@ -132,7 +132,7 @@ def run_dpicm(kind, rounds, salvos, rng_m, veh, observed, N=3000, seed=7):
         pos = [(-75 + 50 * i, 0.0) for i in range(4)]
         hp = [hp0] * 4
         dead = [False] * 4
-        aim = 60.0 if observed else 80.0
+        aim = 40.0 if observed else 50.0
         for _s in range(salvos):
             ax, ay = rng.gauss(0, aim), rng.gauss(0, aim)
             for _r in range(rounds):
@@ -195,7 +195,7 @@ def run_stress(mission, observed, N=2000, seed=11, buttoned=1.0):
     for _ in range(N):
         pos = [(-75 + 50 * i, 0.0) for i in range(4)]
         st = [0.0] * 4
-        aim = 60.0 if observed else 80.0
+        aim = 40.0 if observed else 50.0
         for _s in range(salvos):
             ax, ay = rng.gauss(0, aim), rng.gauss(0, aim)
             for _g in range(guns):

@@ -147,6 +147,7 @@ def recover(u):
 
 # ---- 포격 흔들림 (§8-A.4.1 구조, 포격용 — 2026-12-11) ----
 SHAKE_ON = False
+COORD_SIG, OBS_SIG0 = 50.0, 40.0   # 좌표 사격·관측 첫 일제 조준점 오차(2026-12-11 사용자: 오차 줄임)
 SHAKE_CAL = {"120mm 박격포": .8, "122mm 곡사포": .8, "152mm": 1.0, "155mm": 1.0, "203mm": 1.2, "122mm 로켓(BM-21)": .8}
 
 
@@ -198,7 +199,7 @@ def arty_salvo(rng, units, aims, shell, per_aim, aim_sig, t, log, dpicm=None, su
                 r = math.hypot(bx - u.x, by - u.y)
                 sur = 2 if (surprise or t - u.last_arty > 30) else 1
                 nearf = 1.0 if r <= R50 else max(0.0, 1 - (r - R50) / (2 * R50))
-                near2 = 1.0 if r <= R50 else max(0.0, 1 - (r - R50) / R50)   # 흔들림: 2 × R50까지
+                near2 = 1.0 if r <= R50 else max(0.0, (3 * R50 - r) / (2 * R50)) ** 2   # 흔들림: 3 × R50까지, 멀수록 제곱으로 약해짐(2026-12-11)
                 if near2 > 0:
                     add_shake(u, t, SHAKE_CAL[shell] * near2)
                 if nearf > 0:
@@ -522,7 +523,7 @@ def battle(rng, pre_smoke=True, west_smoke=True, start=3000, n_t=4, n_b=3, terra
                     for _k in range(3 * prep["per"]):
                         prep.setdefault("_q", []).append((t + rng.uniform(0, prep["gap"]), rng.uniform(-350, 350)))
                 else:
-                    arty_salvo(rng, W, [(-200, 0), (0, 0), (200, 0)], prep["shell"], prep["per"], 80.0, t, log)
+                    arty_salvo(rng, W, [(-200, 0), (0, 0), (200, 0)], prep["shell"], prep["per"], COORD_SIG, t, log)
                 if rolling:
                     prep["_n"] += 1
             q = prep.get("_q")
@@ -531,7 +532,7 @@ def battle(rng, pre_smoke=True, west_smoke=True, start=3000, n_t=4, n_b=3, terra
                 if now:
                     prep["_q"] = [x for x in q if x[0] > t]
                     for _tt, xx in now:
-                        arty_salvo(rng, W, [(xx, 0)], prep["shell"], 1, 80.0, t, log)
+                        arty_salvo(rng, W, [(xx, 0)], prep["shell"], 1, COORD_SIG, t, log)
         # 서방 대응 사격: 소련 차량을 분류하면 호출, 지연 후 관측 사격 3일제
         wf = arty.get("west")
         if wf and w_call is None and any(u.alive and any(o.stage.get(id(u), (0,))[0] >= 2 for o in W if o.alive) for u in E):
@@ -541,7 +542,7 @@ def battle(rng, pre_smoke=True, west_smoke=True, start=3000, n_t=4, n_b=3, terra
             tgts = [u for u in E if u.alive and u.retreat_t is None and any(o.stage.get(id(u), (0,))[0] >= 2 for o in W if o.alive)]
             if tgts:
                 cx = sum(u.x for u in tgts) / len(tgts); cy = sum(u.y for u in tgts) / len(tgts)
-                arty_salvo(rng, E, [(cx, cy)], wf["shell"], wf["guns"], 60.0 * .6 ** w_n, t, log, dpicm=wf.get("dpicm"))
+                arty_salvo(rng, E, [(cx, cy)], wf["shell"], wf["guns"], OBS_SIG0 * .6 ** w_n, t, log, dpicm=wf.get("dpicm"))
             w_n += 1
         for u in W + E:
             recover(u)
@@ -813,6 +814,7 @@ def arty_main(N):
              ("소련 준비 사격 3일제 + 흔들림", lambda: dict(east_prep=prep(False)), True),
              ("소련 사격 연신(400m에서 멈춤) + 흔들림", lambda: dict(east_prep=prep(True)), True),
              ("소련 연신 · 연속 사격(시간·폭 고르게) + 흔들림", lambda: dict(east_prep=dict(prep(True), cont=True)), True),
+             ("소련 연대급(54문) 연신 · 연속 + 흔들림", lambda: dict(east_prep=dict(prep(True), cont=True, per=18)), True),
              ("서방 155mm DPICM 대응 + 흔들림", lambda: dict(west=W_DP), True),
              ("양쪽 (소련 연신 + 서방 DPICM) + 흔들림", lambda: dict(east_prep=prep(True), west=W_DP), True)]
     for lab, nt, nb, n in (("소대 1:1 (T-72B 4 + BMP-2 3)", 4, 3, N), ("중대 3:1 (T-72B 10 + BMP-2 9)", 10, 9, N // 2)):
