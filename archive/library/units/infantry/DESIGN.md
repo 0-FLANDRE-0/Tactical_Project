@@ -5,6 +5,8 @@
 > **현재 구현 상태는 이 설계 문서에서 판정하지 않는다.**
 > **참고 원문:** [진행 계획](https://github.com/0-FLANDRE-0/Tactical_Project/blob/main/archive/NEXT_STEPS_2026-11-07.md) · [전차 기준표](https://github.com/0-FLANDRE-0/Tactical_Project/blob/82d75efe32e96ce44afb85ac149546129a1231cd/archive/tanks/README.md) · [탄약·장전·보급 설계](https://github.com/0-FLANDRE-0/Tactical_Project/blob/82d75efe32e96ce44afb85ac149546129a1231cd/archive/ammo/README.md)
 
+> **2026-12-11:** 방어구 표시·등급 체계·1989 지급과 소화기 탄약은 [보병 방어구·소화기 탄약](ARMOR_AMMO.md)에서 진행.
+
 ## 1. 플레이어와 내부 AI의 역할 — 설계 방향
 
 - 경계·관측·상황 판단·조준·사격은 내부 AI가 수행한다.
