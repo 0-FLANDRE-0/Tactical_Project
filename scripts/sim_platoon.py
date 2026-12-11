@@ -8,6 +8,7 @@
 - 관측: GROUND_OBSERVATION §4-A·4-C·4-E·4-G (채널 식별 거리 × 크기 × √노출, 단계 시간 식, 이동·사격 보정). 같은 편이 분류한 표적은 다른 차량도 즉시 '탐지'(무전 보고).
 - 사격: 분류 이상이면 사격. 전차 σ = GUN_LAYING_FCS. 공격 측 전차는 짧은 정지 사격, BMP-2는 콩쿠르스 유도 중 정지.
 - 표적·탄종: 관통 확률이 가장 높은 표적(90% 안이면 가까운 쪽). 전차 → 전차 APFSDS, 전차 → IFV HEAT. ATGM은 전차 가중 1.0 · IFV 0.8. 기관포는 IFV만.
+- 야간·조명탄·포병 연막: ARTILLERY §1-F~1-H (`smokeillum` 모드).
 - 연막: SMOKE_OBSCURANTS — 소련 사전 연막(출현과 동시에 250m 앞, 10초 형성, 75초), 서방 이탈 시 자기 연막(적외선, 2초).
   일반 연막 너머는 열상이 있으면 보이되 레이저 거리측정 불가(목측 오차). SACLOS 유도는 §2-B 표.
 - 교전 이탈: 승무원 중상 2명 이상 또는 주포 기능상실 → 후진·연막 → 15초 뒤 전장 이탈(A안).
@@ -37,17 +38,17 @@ RANGE_ERR = D.RANGE_ERR[GRADE]
 KEY = next(iter(S.SKILL))
 
 TYPES = {
-    "M1A1 HA": dict(kind="tank", side="W", hp=1400, fcs=5, ident=3000, size=1.0, thermal=True, fam="에이브럼스",
+    "M1A1 HA": dict(kind="tank", side="W", hp=1400, fcs=5, ident=3000, size=1.0, thermal=True, fam="에이브럼스", night_ident=2000, night_cap=4000,
                     ke="M829A1", heat=("M830", 480, 435, 1140), reload=6.0, ke_v=1575,
                     smoke=("적외선", 2.0, 30, 58, 60, 2)),
-    "M2A2": dict(kind="ifv", side="W", hp=650, fcs=4, ident=3000, size=.95, thermal=True, armor=(80, 85, 80, 85), liner=True,
+    "M2A2": dict(kind="ifv", side="W", hp=650, fcs=4, ident=3000, night_ident=2000, night_cap=4000, size=.95, thermal=True, armor=(80, 85, 80, 85), liner=True,
                  atgm=dict(name="TOW 2", ce=880, base=588, v=195, sig=.35, ammo=7, ready=2, reload=40.0, beacon="열"),
                  ac=dict(name="M791", ke10=80, ke2k=55, base=87, v=1345, burst=3, cyc=2.5, sig=.45),
                  smoke=("적외선", 2.0, 30, 40, 60, 1)),
-    "T-72B (1989)": dict(kind="tank", side="E", hp=1200, fcs=3, ident=3000, size=1.0, thermal=False, fam="소련 자동장전",
+    "T-72B (1989)": dict(kind="tank", side="E", hp=1200, fcs=3, ident=3000, size=1.0, thermal=False, fam="소련 자동장전", night_ident=800, night_cap=1500,
                          ke="3BM42", heat=("3BK29", 650, 435, 915), reload=7.1, ke_v=1700,
                          smoke=("일반", 10.0, 250, 108, 75, 2)),
-    "BMP-2": dict(kind="ifv", side="E", hp=500, fcs=2, ident=2500, size=.95, thermal=False, armor=(45, 45, 30, 30), liner=False,
+    "BMP-2": dict(kind="ifv", side="E", hp=500, fcs=2, ident=2500, night_ident=600, night_cap=1000, size=.95, thermal=False, armor=(45, 45, 30, 30), liner=False,
                   atgm=dict(name="콩쿠르스", ce=600, base=598, v=210, sig=.45, ammo=4, ready=1, reload=25.0, beacon="근적외"),
                   ac=dict(name="3UBR6", ke10=65, ke2k=30, base=85, v=970, burst=3, cyc=2.5, sig=.55),
                   smoke=("일반", 10.0, 250, 162, 75, 1)),
@@ -91,18 +92,21 @@ class U:
 
 
 def smoke_on_line(smokes, a, b, t):
-    """a-b 선분을 가로지르는 형성된 연막 중 가장 강한 종류."""
+    """a-b 선분을 가로지르는 형성된 연막 중 가장 강한 종류. 포병 연막은 두께 d(앞뒤 폭)가 있다."""
     best = None
     for sm in smokes:
         if not (sm["t0"] <= t <= sm["t1"]):
             continue
-        y = sm["y"]
-        if (a.y - y) * (b.y - y) > 0:
+        y, hd = sm["y"], sm.get("d", 0.0) / 2
+        lo, hi = min(a.y, b.y), max(a.y, b.y)
+        if hi < y - hd or lo > y + hd:
             continue
+        yc = min(max(y, lo), hi)
         if a.y == b.y:
-            continue
-        f = (y - a.y) / (b.y - a.y)
-        x = a.x + f * (b.x - a.x)
+            x = a.x
+        else:
+            f = (yc - a.y) / (b.y - a.y)
+            x = a.x + f * (b.x - a.x)
         if abs(x - sm["x"]) <= sm["w"] / 2:
             if sm["kind"] == "적외선":
                 return "적외선"
@@ -296,13 +300,42 @@ def on_crest(u):
     return any(0 <= (u.y - yr) <= CREST for yr in TERRAIN["ridges"]) if u.side == "E" else False
 
 
+NIGHT = False
+ILLUM = []   # 조명탄: dict(x, y, r, t0, t1) — 밝은 구역 r(주간 광학 ×0.5), 흐린 구역 2r(×0.2)
+
+
+def lit(tg, t):
+    L = 0.0
+    for f in ILLUM:
+        if f["t0"] <= t <= f["t1"]:
+            d = math.hypot(tg.x - f["x"], tg.y - f["y"])
+            L = max(L, .5 if d <= f["r"] else (.2 if d <= 2 * f["r"] else 0.0))
+    return L
+
+
 def ident_range(o, tg, sm):
     """관측자 o가 표적 tg를 볼 때의 식별 거리(None = 못 봄), 레이저 거리측정 가능 여부."""
     if sm == "적외선" or (sm == "일반" and not o.t["thermal"]):
         return None, False
-    base = 2000 if sm == "일반" else o.t["ident"]
+    if NIGHT:
+        base = o.t["night_ident"]
+        if not o.t["thermal"]:
+            base = max(base, o.t["ident"] * lit(tg, _T[0]))
+        elif sm == "일반":
+            base = 2000
+    else:
+        base = 2000 if sm == "일반" else o.t["ident"]
     expo = math.sqrt(.5) if tg.cover == "half" else 1.0
     return base * tg.t["size"] * expo, sm is None
+
+
+def det_cap(o, tg, t):
+    """탐지 상한. 밤에 조명 없는 표적은 야간 장비 상한, 포구 화염(사격 후 5초)이면 상한 무시."""
+    if not NIGHT or t - tg.fired_t < 5:
+        return 10000
+    if not o.t["thermal"] and lit(tg, t) > 0:
+        return 5000
+    return o.t["night_cap"]
 
 
 def observe(o, tg, t, smokes, shared):
@@ -323,7 +356,8 @@ def observe(o, tg, t, smokes, shared):
     det_mult = 1.3 if tg.moving else 1.0
     if t - tg.fired_t < 5:
         det_mult *= 2
-    D_ = [min(Ir / .3 * det_mult, 10000), min(Ir / .6, 10000), Ir][st]
+    cap = det_cap(o, tg, t)
+    D_ = [min(Ir / .3 * det_mult, cap), min(Ir / .6, cap), min(Ir, cap)][st]
     if d > D_:
         o.stage[id(tg)] = (st, prog)
         return
@@ -499,6 +533,7 @@ def battle(rng, pre_smoke=True, west_smoke=True, start=3000, n_t=4, n_b=3, terra
     SIDES["W"], SIDES["E"] = (W, E), (E, W)
     crest_hold = {}
     smokes, missiles = [], []
+    ILLUM.clear()
     log = dict(pen={}, kill={}, presmoke=False, t=0.0)
     pre_done = False
     arty = arty or {}
@@ -560,6 +595,40 @@ def battle(rng, pre_smoke=True, west_smoke=True, start=3000, n_t=4, n_b=3, terra
             for sm in smokes:
                 if sm["kind"] == "적외선":
                     sm["t0"] = 1e9
+        # 포병 연막 (ARTILLERY §1-F): 소련 = 방어선 앞에 파열형 연막을 일제로 깔고 꺼지기 전에 다시 쏜다
+        es = arty.get("east_smoke")
+        if es and adv and es.setdefault("_next", t) <= t and not any(
+                u.alive and u.retreat_t is None and u.y <= es.get("lift", 400) for u in E):
+            n = es["per"]
+            for i in range(n):
+                ax = -350 + 700 * (i + .5) / n
+                sig = math.hypot(COORD_SIG, es.get("gun_sig", 20))
+                smokes.append(dict(x=ax + rng.gauss(0, sig), y=es["y"] + rng.gauss(0, sig), w=es["w"], d=es["d"],
+                                   kind="일반", t0=t + es["form"], t1=t + es["form"] + es["dur"]))
+            es["_next"] = t + es["gap"]
+            log["esmoke"] = log.get("esmoke", 0) + n
+        # 서방 연막 벽: 소련 차량을 분류하면 호출, 지연 후 방어선 앞(관측 사격 첫 일제 정확도)에 M825
+        ws = arty.get("west_smoke")
+        if ws and "_t" not in ws and any(u.alive and any(o.stage.get(id(u), (0,))[0] >= 2 for o in W if o.alive) for u in E):
+            ws["_t"] = t + ws["delay"]
+        if ws and "_t" in ws and t >= ws["_t"] and ws.get("_n", 0) < ws.get("salvos", 1):
+            n = ws["per"]
+            for i in range(n):
+                ax = -350 + 700 * (i + .5) / n
+                sig = math.hypot(OBS_SIG0, 20)
+                smokes.append(dict(x=ax + rng.gauss(0, sig), y=ws["y"] + rng.gauss(0, sig), w=ws["w"], d=ws["d"],
+                                   kind="일반", t0=t + ws["form"], t1=t + ws["form"] + ws["dur"]))
+            ws["_n"] = ws.get("_n", 0) + 1
+            ws["_t"] = t + ws["dur"] - 20
+        # 조명탄 (ARTILLERY §1-G): 방어선 위에 계속 유지, 꺼지기 몇 초 전에 다음 발
+        il = arty.get("illum")
+        if il and NIGHT and t >= il.get("_next", il.get("start", 0.0)):
+            sig = math.hypot(COORD_SIG, 20)
+            for cx in il["xs"]:
+                ILLUM.append(dict(x=cx + rng.gauss(0, sig), y=il["y"] + rng.gauss(0, sig), r=il["r"],
+                                  t0=t + 3, t1=t + 3 + il["burn"]))
+            il["_next"] = t + il["burn"] - 5
+            log["illum"] = log.get("illum", 0) + len(il["xs"])
         # 관측
         for side, foes in ((W, E), (E, W)):
             for o in side:
@@ -828,11 +897,48 @@ def arty_main(N):
     STRESS_ON = SHAKE_ON = False
 
 
+def smoke_illum_main(N):
+    """포병 연막탄·조명탄 시험 (ARTILLERY §1-F, §1-G)."""
+    global STRESS_ON, SHAKE_ON, NIGHT
+    globals()["TMAX"] = 600
+    roll = dict(shell="152mm", per=6, times=[40.0], rolling=True, gap=15.0, lift=400, max=30, cont=True)
+    E_SM = dict(per=18, y=40.0, w=40.0, d=20.0, form=3.0, dur=75.0, gap=60.0, lift=400)       # 152mm 파열형, 대대 18문
+    W_825 = dict(per=5, y=600.0, w=150.0, d=50.0, form=15.0, dur=240.0, salvos=2, delay=45.0)  # 155mm M825, 1개 포대분
+    W_DP = dict(shell="155mm", guns=6, salvos=3, gap=15.0, delay=45.0, dpicm="155mm M483A1 (자탄 88)")
+    ILL = dict(xs=[0.0], y=0.0, r=420.0, burn=50.0, start=40.0)                               # 152mm 조명탄 1발 유지
+    cases = [("주간 · 포병 없음", False, lambda: {}),
+             ("주간 · 소련 152mm 연막(대대, 방어선 앞)", False, lambda: dict(east_smoke=dict(E_SM))),
+             ("주간 · 소련 연막 9문 + 고폭 연신·연속 9문", False,
+              lambda: dict(east_smoke=dict(E_SM, per=9), east_prep=dict(roll, per=3))),
+             ("주간 · 소련 고폭 연신·연속(대대, 비교)", False, lambda: dict(east_prep=dict(roll))),
+             ("주간 · 서방 M825 연막 벽(600m)", False, lambda: dict(west_smoke=dict(W_825))),
+             ("주간 · 서방 M825 벽 + DPICM", False, lambda: dict(west_smoke=dict(W_825), west=dict(W_DP))),
+             ("야간 · 포병 없음", True, lambda: {}),
+             ("야간 · 소련 조명(방어선 위 유지)", True, lambda: dict(illum=dict(ILL))),
+             ("야간 · 소련 조명 + 고폭 연신·연속(대대)", True, lambda: dict(illum=dict(ILL), east_prep=dict(roll))),
+             ("야간 · 소련 고폭만(조명 없음)", True, lambda: dict(east_prep=dict(roll))),
+             ("야간 · 소련 조명 + 서방 M825 벽 대응", True, lambda: dict(illum=dict(ILL), west_smoke=dict(W_825)))]
+    if "extra" in sys.argv:
+        cases = cases[-1:]
+    for lab, nt, nb, n in (("소대 1:1 (T-72B 4 + BMP-2 3)", 4, 3, N), ("중대 3:1 (T-72B 10 + BMP-2 9)", 10, 9, N // 2)):
+        print(f"\n**{lab}** — 능선 1,000m, 1,400m 출현, 연막 판단 규칙, 스트레스·흔들림 켬")
+        print("| 조건 | 결과 | 서방 격파 / 이탈 | 소련 격파 / 이탈 | 평균 시간 | 무기별 격파(회당) |")
+        print("|---|---|---|---|---|---|")
+        for lab2, night, ar in cases:
+            STRESS_ON = SHAKE_ON = True
+            NIGHT = night
+            summary(lab2, n, pre_smoke=True, smoke_mode="rule", start=1400, n_t=nt, n_b=nb, terrain=RIDGE, arty_f=ar)
+    STRESS_ON = SHAKE_ON = NIGHT = False
+
+
 if __name__ == "__main__":
     N = int(sys.argv[1]) if len(sys.argv) > 1 else 200
     v1 = "v1" in sys.argv
     if "arty" in sys.argv:
         arty_main(N)
+        sys.exit()
+    if "smokeillum" in sys.argv:
+        smoke_illum_main(N)
         sys.exit()
     if v1:
         print("| 조건 | 결과 | 서방 격파 / 이탈 (6대 중) | 소련 격파 / 이탈 (7대 중) | 평균 시간 | 무기별 격파(회당) |")
