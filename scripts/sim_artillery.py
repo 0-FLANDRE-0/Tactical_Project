@@ -100,7 +100,7 @@ def run(mission, veh, observed, N=3000, seed=1989):
     return kills / N, hp_lost / N, mods / N, direct_hits / N, mob / N
 
 
-if __name__ == "__main__" and not ({"dpicm", "stress"} & set(__import__("sys").argv)):
+if __name__ == "__main__" and not ({"dpicm", "stress", "tbm"} & set(__import__("sys").argv)):
     for observed in (True, False):
         print(f"\n### {'관측 사격(조정)' if observed else '좌표 사격(비관측)'} — 4대 대열 기준, 회당 평균")
         print("| 임무 | 표적 | 격파(4대 중) | HP 손실 평균 | 외부 모듈 손상 횟수 | 기동 불능 | 직격 |")
@@ -233,3 +233,92 @@ if __name__ == "__main__" and "stress" in __import__("sys").argv:
         a = run_stress(ms, True); b = run_stress(ms, False); c = run_stress(ms, True, buttoned=1.5)
         f = lambda r: f"{r[0]:.0f} · {r[1]:.0f} · " + "/".join(f"{x*100:.0f}" for x in r[2])  # noqa: E731
         print(f"| {ms} | {f(a)} | {f(b)} | {f(c)} |")
+
+
+# ---- 전술 미사일 (ARTILLERY §1-I 초안, 2026-12-11) ----
+# 고폭 탄두: (R50, 최대 파편 CE, n, 근접 기본 피해, 직격 반경 m, 직격 상부 기준 CE, 직격 피해, CEP m)
+TBM_HE = {
+    "루나-M 9M21F 고폭": (80, 40, 2.5, 250, 15, 80, 1500, 400),
+    "토치카 9N123F 고폭": (75, 40, 2.5, 250, 15, 80, 1500, 150),
+    "토치카-U 9N123F 고폭": (75, 40, 2.5, 250, 15, 80, 1500, 95),
+    "스커드-B 고폭": (120, 45, 2.5, 300, 20, 100, 2000, 450),
+}
+# 자탄 탄두: (자탄 수, 패턴 반경 m, 자탄 R50, 자탄 최대 CE, n, 근접 기본 피해, CEP m)
+TBM_CL = {
+    "토치카 9N123K 자탄 50": (50, 90, 10, 12, 1.0, 60, 150),
+    "랜스 M251 자탄 836": (836, 410, 6, 8, 1.0, 40, 150),
+}
+VEH_T = dict(VEH, **{"트럭(무장갑)": (0, 0, 150)})
+
+
+def layout(kind, rng):
+    if kind == "line":   # 4대 일렬 50m (포병 시험과 같음)
+        return [(-75 + 50 * i, 0.0) for i in range(4)]
+    return [(rng.uniform(-150, 150), rng.uniform(-75, 75)) for _ in range(10)]   # 중대 10대, 300 × 150m
+
+
+def run_tbm(wh, veh, lay, N=3000, seed=23):
+    rng = random.Random(seed)
+    side, top, hp0 = VEH_T[veh]
+    kills = hp_lost = mods = 0.0
+    for _ in range(N):
+        pos = layout(lay, rng)
+        hp = [hp0] * len(pos)
+        modc = 0
+        if wh in TBM_HE:
+            R50, mx, n, near, rd, top_th, direct, cep = TBM_HE[wh]
+            sig = math.hypot(cep / 1.1774, 50)
+            bx, by = rng.gauss(0, sig), rng.gauss(0, sig)
+            for i, (vx, vy) in enumerate(pos):
+                r = math.hypot(bx - vx, by - vy)
+                if r <= rd:
+                    if top <= top_th:
+                        hp[i] -= direct
+                    else:
+                        modc += 4
+                    continue
+                if r >= 3 * R50:
+                    continue
+                p = 2 ** (-(r / R50) ** 2)
+                if mx * (1 - (r / (3 * R50)) ** n) > side:
+                    hp[i] -= near * p
+                modc += sum(rng.random() < .3 * p for _m in range(4))
+        else:
+            nsub, rad, R50, mx, n, near, cep = TBM_CL[wh]
+            sig = math.hypot(cep / 1.1774, 50)
+            cx, cy = rng.gauss(0, sig), rng.gauss(0, sig)
+            for _b in range(nsub):
+                a, rr = rng.uniform(0, 2 * math.pi), rad * math.sqrt(rng.random())
+                bx, by = cx + rr * math.cos(a), cy + rr * math.sin(a)
+                for i, (vx, vy) in enumerate(pos):
+                    dx, dy = bx - vx, by - vy
+                    if abs(dx) > 3 * R50 or abs(dy) > 3 * R50:
+                        continue
+                    r = math.hypot(dx, dy)
+                    if r >= 3 * R50:
+                        continue
+                    p = 2 ** (-(r / R50) ** 2)
+                    if mx * (1 - (r / (3 * R50)) ** n) > side:
+                        hp[i] -= near * p
+                    modc += sum(rng.random() < .3 * p for _m in range(4))
+        kills += sum(h <= 0 for h in hp)
+        hp_lost += sum(min(hp0, hp0 - h) for h in hp) / (len(pos) * hp0)
+        mods += modc
+    return kills / N, hp_lost / N, mods / N
+
+
+def tbm_table():
+    for lay, lab in (("line", "4대 일렬 50m"), ("coy", "중대 10대 300 × 150m")):
+        print(f"\n### 전술 미사일 1발 — {lab} (격파 · HP 손실 · 외부 모듈 손상 횟수, 회당)")
+        vs = ("트럭(무장갑)", "M113A2", "BMP-2", "M2A2 브래들리", "T-72B(1989)")
+        print("| 탄두 | " + " | ".join(vs) + " |\n|---|" + "---|" * len(vs))
+        for wh in list(TBM_HE) + list(TBM_CL):
+            cells = []
+            for v in vs:
+                k, h, m = run_tbm(wh, v, lay, N=1500 if wh == "랜스 M251 자탄 836" else 3000)
+                cells.append(f"{k:.2f} · {h*100:.0f}% · {m:.1f}")
+            print(f"| {wh} | " + " | ".join(cells) + " |")
+
+
+if __name__ == "__main__" and "tbm" in __import__("sys").argv:
+    tbm_table()
