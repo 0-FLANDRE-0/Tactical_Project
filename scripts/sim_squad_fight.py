@@ -19,6 +19,8 @@ TMAX = 480.0
 
 from infantry_params import *  # noqa: F401,F403 — 공용 수치 (문서 출처는 그 파일에)
 
+SPIRIT_FROM_SKILL = "grade" in sys.argv     # 등급 시험에서만 정신력 = 숙련(기존 시험 결과 유지)
+
 
 TERRAIN = {
     # 시작 거리, 공격 측 은폐(발견 배율), 방어 측 은폐, 방어 측 엄폐 노출, 공격 측 정지 시 엄폐 노출, 엄폐물 방탄값
@@ -34,6 +36,7 @@ class Soldier:
         self.side, self.weapon, self.armor = side, weapon, armor
         self.x, self.y = x, y
         self.skill = skill
+        self.spirit = skill if SPIRIT_FROM_SKILL else 45    # 정신력(시험: 숙련과 같은 값)
         self.team, self.leader = team, leader
         self.dmg = 0.0
         self.state = "ok"     # ok / light / serious / dead
@@ -61,7 +64,7 @@ class Soldier:
         return 4 if s >= 80 else 3 if s >= 60 else 2 if s >= 40 else 1 if s >= 20 else 0
 
     def add_stress(self, v, t):
-        self.stress = min(100.0, self.stress + v * spirit_mul(45) * getattr(self, "buff", 1.0))
+        self.stress = min(100.0, self.stress + v * spirit_mul(self.spirit) * getattr(self, "buff", 1.0))
         self.last_ev = t
 
 
@@ -587,6 +590,20 @@ if __name__ == "__main__":
                 summary(f"{terr} · {lab} 같이 1:1 — 실전 요인", N, **base, at_real=True)
                 summary(f"{terr} · {lab} 같이 1:1 — 실전 요인 + 정찰 사격", N, **base, at_real=True, recon=True)
                 summary(f"{terr} · {lab} 같이 2:1 2대 — 실전 요인", N, **dict(base, n_att=2, ifv=2), at_real=True)
+        sys.exit()
+    if "grade" in sys.argv:
+        print("| 조건 | 공격 성공 | 공격 측 전투 불능 (사망) | 방어 측 전투 불능 (사망) | 평균 시간 | 소화기 명중률 | IFV 손실 | 정찰 사격 탄 수 | 파편 명중 조각 | 대전차 발사/판 | 대전차 명중률 | 망설임/판 |")
+        print("|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|")
+        for terr in ("숲", "시가지"):
+            for side, lab in (("E", "소련 + BMP-2"), ("W", "서방 + M2A2")):
+                for sk, sl in ((15, "신병"), (45, "숙련"), (75, "베테랑"), (90, "정예"), (100, "최정예")):
+                    kw = dict(terrain=terr, att_side=side, ifv=1, at=True, ifv_pos="with", armor_buff=True, frag="count", tfix=True, spall=True, at_real=True, recon=True)
+                    kw["skill_w" if side == "E" else "skill_e"] = sk
+                    summary(f"{terr} · {lab} 1:1 — 방어 측 {sl}({sk})", N, **kw)
+                for sk, sl in ((15, "신병"), (75, "베테랑"), (100, "최정예")):
+                    kw = dict(terrain=terr, att_side=side, ifv=1, at=True, ifv_pos="with", armor_buff=True, frag="count", tfix=True, spall=True, at_real=True, recon=True)
+                    kw["skill_e" if side == "E" else "skill_w"] = sk
+                    summary(f"{terr} · {lab} 1:1 — 공격 측 {sl}({sk}), 방어 측 숙련", N, **kw)
         sys.exit()
     if "balk" in sys.argv:
         print("| 조건 | 공격 성공 | 공격 측 전투 불능 (사망) | 방어 측 전투 불능 (사망) | 평균 시간 | 소화기 명중률 | IFV 손실 | 정찰 사격 탄 수 | 파편 명중 조각 | 대전차 발사/판 | 대전차 명중률 | 망설임/판 |")
