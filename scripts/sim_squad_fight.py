@@ -319,7 +319,7 @@ def run(rng, terrain, att_side="E", n_att=1, arm_sov="6B2", skill_w=45, skill_e=
                 d, tg, seen = min(at_men or cand, key=lambda z: z[0])   # 대전차 사수를 먼저 노림
                 ax, ay = tg.x, tg.y
                 if spall and T["exp_def"] < 1.0:           # 엄폐 뒤: 병사 대신 바로 앞 엄폐물 면에 쏨
-                    ax, ay = tg.x, tg.y + COVER_AIM_OFFSET * (1 if vy > tg.y else -1)
+                    ax, ay = tg.x, tg.y + rng.uniform(*COVER_AIM_OFFSET[terrain]) * (1 if vy > tg.y else -1)
             else:                                          # 정찰 사격: 매복 의심 선을 훑음
                 tg, seen = None, False
                 ax, ay = rng.uniform(*sus_x), sus_y
