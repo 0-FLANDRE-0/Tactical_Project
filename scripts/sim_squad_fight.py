@@ -99,7 +99,7 @@ def p_rect(w, h, s):
     return math.erf(w / 2 / (s * math.sqrt(2))) * math.erf(h / 2 / (s * math.sqrt(2)))
 
 
-def run(rng, terrain, att_side="E", n_att=1, arm_sov="6B2", skill_w=45, skill_e=45, force=False, ifv=0, at=False, ifv_pos="back", armor_buff=False, at_prio=False, ifv_smoke=False, pre_smoke=False, smoke_kind="ir", frag="old", recon=False, tfix=False, spall=False, at_real=False):
+def run(rng, terrain, att_side="E", n_att=1, arm_sov="6B2", skill_w=45, skill_e=45, force=False, ifv=0, at=False, ifv_pos="back", armor_buff=False, at_prio=False, ifv_smoke=False, pre_smoke=False, smoke_kind="ir", frag="old", recon=False, tfix=False, spall=False, at_real=False, crew=45, tank=0):
     random.seed(rng.random())
     T = TERRAIN[terrain]
     att, dfn = make_squads(rng, att_side, terrain, n_att, arm_sov, skill_w, skill_e)
@@ -119,6 +119,12 @@ def run(rng, terrain, att_side="E", n_att=1, arm_sov="6B2", skill_w=45, skill_e=
     ifvs = [dict(hp=IFV_HP_V, x=15.0 + 30 * k, alive=True, fired_t=-99.0, smoke=1 if ifv_smoke else 0, sm0=-1.0, sm1=-1.0)
             for k in range(ifv)]
     log["ifv_lost"] = 0
+    log["tank_lost"] = 0
+    log["tank_nonpen"] = 0
+    TK = TANK[att_side]
+    tanks = [dict(kind="tank", hp=TK["hp"], x=0.0 + 30 * k, alive=True, fired_t=-99.0, smoke=1 if ifv_smoke else 0, sm0=-1.0, sm1=-1.0,
+                  w=TK["w"], h=TK["h"], he=TK["he"], gun_t=rng.uniform(0, 3), coax_t=rng.uniform(0, 2)) for k in range(tank)]
+    GUN_MUL, OBS_MUL = crew_aim_mul(crew), crew_obs_mul(crew)
     # 방어 측 대전차화기 (AT_WEAPONS.md): 소련 방어 = RPG-7(PG-7VL) 1정 + RPG-22 2발, 서방 방어 = 드래곤 II 1기 + AT4 2발
     at_list = []
     if at:
@@ -180,7 +186,7 @@ def run(rng, terrain, att_side="E", n_att=1, arm_sov="6B2", skill_w=45, skill_e=
         for m in att:
             m.buff = 1.0
             if armor_buff:
-                dmin = min((math.hypot(V["x"] - m.x, V.get("y", 1e9) - m.y) for V in ifvs if V["alive"]), default=1e9)
+                dmin = min((math.hypot(V["x"] - m.x, V.get("y", 1e9) - m.y) for V in ifvs + tanks if V["alive"]), default=1e9)
                 m.buff = next((mul for lim, mul in ARMOR_BUFF if dmin <= lim), 1.0)
 
         # ---- 사격 ----
@@ -308,7 +314,7 @@ def run(rng, terrain, att_side="E", n_att=1, arm_sov="6B2", skill_w=45, skill_e=
                     continue
                 d = math.hypot(f.x - 15, f.y - vy)
                 size = math.sqrt(0.45 * SIL_H["prone"] * T["exp_def"] / 8.3)
-                r_id = 3000 * size * T["conc_def"] * (2.0 if t - f.fired_t < 5 else 1.0)   # 차량 광학·열상
+                r_id = 3000 * size * T["conc_def"] * (2.0 if t - f.fired_t < 5 else 1.0) * OBS_MUL   # 차량 광학·열상, 전차장 관측
                 if d <= r_id or t - f.fired_t < 8:
                     cand.append((d, f, d <= r_id))
             if not cand and not recon:
@@ -336,7 +342,7 @@ def run(rng, terrain, att_side="E", n_att=1, arm_sov="6B2", skill_w=45, skill_e=
             R50, ST0, FD = rng.uniform(*he["r50"]), he["stress"], he["frag"]
             expo = 1.5 if T["exp_def"] >= 1.0 else 1.0                 # 엎드림 1.5, 엄폐(숲·시가지) 1.0
             for b in range(3):
-                sig = d / 1000 * math.hypot(0.5, 1.0 * (1 if seen else 2))
+                sig = d / 1000 * math.hypot(0.5, 1.0 * (1 if seen else 2) * GUN_MUL)   # 포수 사격 → 조준 흔들림
                 bx, by = ax + rng.gauss(0, sig), ay + rng.gauss(0, sig)
                 V["impact"] = (bx, by, t)
                 if frag == "count":                        # 파편 수 기반 다중 피격 (VWI §1-B)
@@ -363,13 +369,91 @@ def run(rng, terrain, att_side="E", n_att=1, arm_sov="6B2", skill_w=45, skill_e=
                     if rng.random() < p:
                         frag_wound(f, rng, t, dfn, FD)
 
+        # ---- 전차 지원 (주포 고폭 + 공축 기관총) ----
+        for k, V in enumerate(tanks):
+            if not V["alive"]:
+                continue
+            front_y = min(s.y for s in att if s.alive) if any(s.alive for s in att) else 40.0
+            off = {"back": 150.0, "with": 0.0, "front": -50.0}[ifv_pos]
+            V["y"] = max(20.0, min(front_y + off, {"개활지": 1e9, "숲": 150.0, "시가지": 200.0}[terrain]))
+            if pre_smoke and V["smoke"] and V["y"] <= 300:
+                V["smoke"] -= 1
+                V["sm0"], V["sm1"] = t, t + SMOKE[0] + SMOKE[1]
+            if V["sm0"] <= t <= V["sm1"]:
+                continue
+            vx, vy = V["x"], V["y"]
+            cand = []
+            for f in dfn:
+                if not f.alive:
+                    continue
+                d = math.hypot(f.x - vx, f.y - vy)
+                size = math.sqrt(0.45 * SIL_H["prone"] * T["exp_def"] / 8.3)
+                r_id = 3000 * size * T["conc_def"] * (2.0 if t - f.fired_t < 5 else 1.0) * OBS_MUL
+                if d <= r_id or t - f.fired_t < 8:
+                    cand.append((d, f, d <= r_id))
+            ok = [c for c in cand if c[1].effective]
+            cand = ok or cand
+            if not cand:
+                continue
+            at_men = [c for c in cand if any(a["who"] is c[1] and t - a.get("shot_t", -99) < 15 for a in at_list)]
+            d, tg, seen = min(at_men or cand, key=lambda z: z[0])
+            V["fired_t"] = t
+            V["tgt"] = tg
+            # 주포 고폭: 1발, 8초마다. 엄폐 뒤면 엄폐물 면에 쏨
+            if t >= V["gun_t"] and V["he"] > 0:
+                V["gun_t"] = t + TK["reload"] * rng.uniform(.9, 1.2)
+                V["he"] -= 1
+                log.setdefault("tank_he", 0); log["tank_he"] += 1
+                ax, ay = tg.x, tg.y
+                if spall and T["exp_def"] < 1.0:
+                    ay = tg.y + rng.uniform(*COVER_AIM_OFFSET[terrain]) * (1 if vy > tg.y else -1)
+                sig = d / 1000 * math.hypot(0.3, 0.5 * (1 if seen else 2) * GUN_MUL)
+                bx, by = ax + rng.gauss(0, sig), ay + rng.gauss(0, sig)
+                V["impact"] = (bx, by, t)
+                expo = 1.5 if T["exp_def"] >= 1.0 else 1.0
+                def _st(f, df, st0):
+                    f.add_stress(st0 * df * expo * (2 if t - f.quiet_since < 3 else 1), t)
+                def _hit(f, fd):
+                    log["frag_hits"] += 1
+                    frag_wound(f, rng, t, dfn, fd, pen_serious=False)
+                sp = COVER_SPALL.get(terrain, {}).get(TK["shell"], 0.0) if spall else 0.0
+                e_eff = T["exp_def"] + (1 - T["exp_def"]) * sp
+                frag_burst(rng, bx, by, TK["shell"], [f for f in dfn if f.alive], lambda f: SIL_H["prone"] * e_eff, _hit, _st)
+            # 공축 기관총: 식별된 표적에만
+            if seen and t >= V["coax_t"]:
+                V["coax_t"] = t + COAX_INTERVAL * rng.uniform(.8, 1.2)
+                ae = 0.7 * GUN_MUL
+                h_full = SIL_H["prone"] * T["exp_def"] * (0.5 if tg.stage() == 3 else 1.0)
+                rf = range_factor(d)
+                for b in range(COAX_BURST):
+                    sg = d / 1000 * math.hypot(COAX_SIG + 0.1 * b, ae)
+                    dx, dy = rng.gauss(0, sg), rng.gauss(0, sg)
+                    hit = abs(dx) <= .225 and abs(dy) <= h_full / 2 and tg.state != "dead"
+                    covered_hit = (not hit and abs(dx) <= .225 and abs(dy) <= SIL_H["prone"] / 2
+                                   and T["exp_def"] < 1 and T["cover_ke"] > pen_at(TK["coax"], d))
+                    for f in dfn:
+                        if not f.alive or abs(f.y - tg.y) > 10 or (f is tg and hit):
+                            continue
+                        dd = math.hypot(abs(f.x - (tg.x + dx)), max(0.0, abs(dy) - SIL_H["prone"] / 2))
+                        add = near_add(dd) * rf
+                        if f is tg and covered_hit:
+                            add = max(add, 6 * rf)
+                        if add:
+                            f.add_stress(add * (2 if t - f.quiet_since < 3 else 1), t)
+                    if hit:
+                        log.setdefault("coax_hits", 0); log["coax_hits"] += 1
+                        wound(tg, TK["coax"], d, rng, t, dfn, "prone")
+                        if tg.state == "dead":
+                            break
+
         # ---- 방어 측 대전차 사격 (AT_WEAPONS §2-A 조준 시간) ----
         for a in at_list:
             w = a["who"]
             if a["ammo"] <= 0 or t < a["next"] or not w.effective or w.aiding or w.stage() >= 4:
                 a["prog"] = max(0.0, a["prog"] - DT / 2)
                 continue
-            live = [V for V in ifvs if V["alive"] and not (V["sm0"] <= t <= V["sm1"])]
+            live = [V for V in ifvs + tanks if V["alive"] and not (V["sm0"] <= t <= V["sm1"])
+                    and (V.get("kind") != "tank" or a["pen"] >= TK["ce"][0])]   # 정면을 못 뚫는 전차는 안 쏨
             if not live:
                 a["prog"] = max(0.0, a["prog"] - DT / 2)
                 continue
@@ -408,7 +492,8 @@ def run(rng, terrain, att_side="E", n_att=1, arm_sov="6B2", skill_w=45, skill_e=
                 sig = 1.35 * frac * (at_skill_sig(w.skill) if at_real else 1.0) * (1 + frac * frac) / 2 * (2.0 if w.stage() == 3 else 1.15 if w.stage() == 2 else 1.0) * aim_mul \
                     * ((AT_COMBAT_SIG * (AT_UNDER_FIRE_SIG if under else 1.0)) if at_real else 1.0)
                 lead = 3.0 * d / a["vel"] * (at_skill_lead(w.skill) if at_real else 0.25)                     # IFV는 엄호 중 천천히 움직임(초속 3m)
-                p = p_rect(IFV_W, IFV_H, math.hypot(sig, lead)) * (math.erf(IFV_H / 2 / (sig * math.sqrt(2))) / max(1e-9, math.erf(IFV_H / 2 / (math.hypot(sig, lead) * math.sqrt(2)))))
+                VW, VH = (V["w"], V["h"]) if V.get("kind") == "tank" else (IFV_W, IFV_H)
+                p = p_rect(VW, VH, math.hypot(sig, lead)) * (math.erf(VH / 2 / (sig * math.sqrt(2))) / max(1e-9, math.erf(VH / 2 / (math.hypot(sig, lead) * math.sqrt(2)))))
                 p = min(1.0, p)
             log.setdefault("at_shots", 0); log["at_shots"] += 1
             if V["smoke"] and rng.random() < 0.6:          # 발사 목격(SMOKE_OBSCURANTS §4-A 기본 60%) → 연막 일제
@@ -417,10 +502,17 @@ def run(rng, terrain, att_side="E", n_att=1, arm_sov="6B2", skill_w=45, skill_e=
                 log.setdefault("smoke_used", 0); log["smoke_used"] += 1
             if rng.random() < p:
                 log.setdefault("at_hits", 0); log["at_hits"] += 1
-                V["hp"] -= a["hp"] * LIGHT_ARMOR_MUL
+                if V.get("kind") == "tank":
+                    ce = TK["ce"][0] if rng.random() < 0.55 else TK["ce"][1]    # 차체 55% / 포탑 45%
+                    if a["pen"] >= ce:
+                        V["hp"] -= a["hp"]
+                    else:
+                        log["tank_nonpen"] += 1
+                else:
+                    V["hp"] -= a["hp"] * LIGHT_ARMOR_MUL
                 if V["hp"] <= 0:
                     V["alive"] = False
-                    log["ifv_lost"] += 1
+                    log["tank_lost" if V.get("kind") == "tank" else "ifv_lost"] += 1
                     for m in att:
                         if m.alive:
                             m.add_stress(10, t)
@@ -558,10 +650,12 @@ def summary(label, N, **kw):
     lost = 0
     rec = fh = 0
     ats = ath = atb = 0
+    tkl = tkhe = 0
     for _ in range(N):
         r, t, att, dfn, log = run(rng, **kw)
         lost += log.get("ifv_lost", 0)
         ats += log.get("at_shots", 0); ath += log.get("at_hits", 0); atb += log.get("at_balk", 0)
+        tkl += log.get("tank_lost", 0); tkhe += log.get("tank_he", 0)
         rec += log.get("recon_rds", 0); fh += log.get("frag_hits", 0)
         res[r] = res.get(r, 0) + 1
         cas_a += sum(not s.effective for s in att)
@@ -575,6 +669,8 @@ def summary(label, N, **kw):
     extra = f" {rec/N:.0f} | {fh/N:.1f} |" if kw.get("frag") == "count" or kw.get("recon") else ""
     if kw.get("at"):
         extra += f" {ats/N:.2f} | {ath/max(1,ats)*100:.0f}% | {atb/N:.2f} |"
+    if "tank" in sys.argv:
+        extra += f" {tkl/N:.2f} | {tkhe/N:.1f} |"
     print(f"| {label} | {succ:.0f}% | {cas_a/N:.1f} ({dead_a/N:.1f}) | {cas_d/N:.1f} ({dead_d/N:.1f}) | {tt/N:.0f}s | {hits/max(1,shots)*100:.1f}%{ifv_txt} |{extra}")
 
 
@@ -590,6 +686,18 @@ if __name__ == "__main__":
                 summary(f"{terr} · {lab} 같이 1:1 — 실전 요인", N, **base, at_real=True)
                 summary(f"{terr} · {lab} 같이 1:1 — 실전 요인 + 정찰 사격", N, **base, at_real=True, recon=True)
                 summary(f"{terr} · {lab} 같이 2:1 2대 — 실전 요인", N, **dict(base, n_att=2, ifv=2), at_real=True)
+        sys.exit()
+    if "tank" in sys.argv:
+        print("| 조건 | 공격 성공 | 공격 측 전투 불능 (사망) | 방어 측 전투 불능 (사망) | 평균 시간 | 소화기 명중률 | IFV 손실 | 정찰 사격 탄 수 | 파편 명중 조각 | 대전차 발사/판 | 대전차 명중률 | 망설임/판 | 전차 손실 | 전차 고폭 발수 |")
+        print("|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|")
+        for terr in ("개활지", "숲", "시가지"):
+            for side, lab in (("E", "소련 BMP-2 / T-80B"), ("W", "서방 M2A2 / M1A1")):
+                base = dict(terrain=terr, att_side=side, at=True, ifv_pos="with", armor_buff=True, frag="count", tfix=True, spall=True, at_real=True, recon=True)
+                summary(f"{terr} · {lab} 1:1 — IFV 1대 (승무원 숙련)", N, **base, ifv=1)
+                for cs, cl in ((15, "신병"), (75, "베테랑"), (100, "최정예")):
+                    summary(f"{terr} · {lab} 1:1 — IFV 1대 (승무원 {cl})", N, **base, ifv=1, crew=cs)
+                summary(f"{terr} · {lab} 1:1 — IFV 1대 + 전차 1대", N, **base, ifv=1, tank=1)
+                summary(f"{terr} · {lab} 1:1 — 전차 1대만", N, **base, ifv=0, tank=1)
         sys.exit()
     if "grade" in sys.argv:
         print("| 조건 | 공격 성공 | 공격 측 전투 불능 (사망) | 방어 측 전투 불능 (사망) | 평균 시간 | 소화기 명중률 | IFV 손실 | 정찰 사격 탄 수 | 파편 명중 조각 | 대전차 발사/판 | 대전차 명중률 | 망설임/판 |")

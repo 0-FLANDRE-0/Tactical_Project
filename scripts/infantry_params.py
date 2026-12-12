@@ -131,12 +131,12 @@ def aim_penalty(prog):
 
 # 분대 대전차화기 편성(시험 가정). 피해 HP는 AT_WEAPONS §1-A, 조준 시간 §2-A
 AT_SETS = {
-    "W": [dict(kind="드래곤 II", idx=2, ammo=3, rng=1000, hp=445, guided=True, reload=20.0, vel=100.0, aim=4.0),
-          dict(kind="AT4", idx=1, ammo=1, rng=300, hp=375, guided=False, reload=0.0, vel=285.0, aim=4.0),
-          dict(kind="AT4", idx=5, ammo=1, rng=300, hp=375, guided=False, reload=0.0, vel=285.0, aim=4.0)],
-    "E": [dict(kind="RPG-7 PG-7VL", idx=1, ammo=5, rng=300, hp=390, guided=False, reload=8.0, vel=200.0, aim=5.0),
-          dict(kind="RPG-22", idx=3, ammo=1, rng=250, hp=355, guided=False, reload=0.0, vel=133.0, aim=4.0),
-          dict(kind="RPG-22", idx=6, ammo=1, rng=250, hp=355, guided=False, reload=0.0, vel=133.0, aim=4.0)],
+    "W": [dict(kind="드래곤 II", idx=2, ammo=3, rng=1000, hp=445, pen=610, guided=True, reload=20.0, vel=100.0, aim=4.0),
+          dict(kind="AT4", idx=1, ammo=1, rng=300, hp=375, pen=400, guided=False, reload=0.0, vel=285.0, aim=4.0),
+          dict(kind="AT4", idx=5, ammo=1, rng=300, hp=375, pen=400, guided=False, reload=0.0, vel=285.0, aim=4.0)],
+    "E": [dict(kind="RPG-7 PG-7VL", idx=1, ammo=5, rng=300, hp=390, pen=540, guided=False, reload=8.0, vel=200.0, aim=5.0),
+          dict(kind="RPG-22", idx=3, ammo=1, rng=250, hp=355, pen=360, guided=False, reload=0.0, vel=133.0, aim=4.0),
+          dict(kind="RPG-22", idx=6, ammo=1, rng=250, hp=355, pen=360, guided=False, reload=0.0, vel=133.0, aim=4.0)],
 }
 LIGHT_ARMOR_MUL = 1.30                        # 폭발형 탄약 경장갑 피해 배율 (INTERNAL_DAMAGE_LAYOUT)
 
@@ -259,3 +259,23 @@ def at_skill_sig(skill):
 def at_skill_lead(skill):
     """앞질러 쏘기 오차 숙련 계수 (AT_WEAPONS §2): 신병 0.35, 숙련 0.25, 베테랑 0.15, 최정예 0.10."""
     return _interp([(0, .4), (15, .35), (30, .30), (45, .25), (60, .20), (75, .15), (90, .11), (100, .08)], skill)
+
+
+# ---------- 차량 승무원 등급 (MODULE_CREW §5-A, 2026-12-12) ----------
+def crew_aim_mul(gunner):
+    """포수 사격 → 조준 흔들림 k_aim (MODULE_CREW §5-A.1 확정 곡선) ÷ 숙련(45) 0.30."""
+    return _interp([(0, .42), (15, .38), (30, .34), (45, .30), (60, .26), (75, .20), (90, .13), (100, .10)], gunner) / .30
+
+
+def crew_obs_mul(commander):
+    """전차장 관측 → 식별 거리 배율 (시험값, 승무원 곡선 모양)."""
+    return _interp([(0, .75), (15, .8), (30, .9), (45, 1.0), (60, 1.08), (75, 1.15), (90, 1.3), (100, 1.4)], commander)
+
+
+# ---------- 전차 지원 (2026-12-12, 시험) ----------
+# 정면만: 차체 하단 55%·포탑 상단 45%. CE는 전차 정본(vehicles/tanks/1989), 0° 정면.
+TANK = {
+    "E": dict(name="T-80B (1984)", hp=1200, ce=(540, 575), w=3.6, h=2.2, shell="125mm HE", he=15, reload=8.0, coax="7.62"),
+    "W": dict(name="M1A1", hp=1200, ce=(740, 820), w=3.66, h=2.44, shell="HEP", he=12, reload=8.0, coax="7.62"),
+}   # he = 대보병 고폭 적재(시험 가정): T-80B 3OF26, M1A1 M830 HEAT-MP
+COAX_BURST, COAX_INTERVAL, COAX_SIG = 8, 3.0, 1.0      # 공축 기관총: 8발 점사, 3초마다, 산포 mrad
