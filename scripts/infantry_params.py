@@ -244,7 +244,7 @@ AT_COMBAT_GUIDED = 0.8                                # 유도(드래곤) 실전
 AT_UNDER_FIRE_GUIDED = 0.7                            # 유도(드래곤): 비행 내내 조준 유지 → 사격 받는 중이면 명중 ×0.7
 
 
-def _interp(pts, x):
+def interp(pts, x):
     for (a, u), (b, v) in zip(pts, pts[1:]):
         if x <= b:
             return u + (v - u) * (max(x, a) - a) / (b - a)
@@ -253,29 +253,74 @@ def _interp(pts, x):
 
 def at_skill_sig(skill):
     """대전차 무유도 산포·조준 시간 숙련 배율 (AT_WEAPONS §2, §2-A): 신병 1.3, 숙련 1.0, 베테랑 0.8, 최정예 0.65."""
-    return _interp([(0, 1.45), (15, 1.3), (30, 1.15), (45, 1.0), (60, .9), (75, .8), (90, .68), (100, .6)], skill)
+    return interp([(0, 1.45), (15, 1.3), (30, 1.15), (45, 1.0), (60, .9), (75, .8), (90, .68), (100, .6)], skill)
 
 
 def at_skill_lead(skill):
     """앞질러 쏘기 오차 숙련 계수 (AT_WEAPONS §2): 신병 0.35, 숙련 0.25, 베테랑 0.15, 최정예 0.10."""
-    return _interp([(0, .4), (15, .35), (30, .30), (45, .25), (60, .20), (75, .15), (90, .11), (100, .08)], skill)
+    return interp([(0, .4), (15, .35), (30, .30), (45, .25), (60, .20), (75, .15), (90, .11), (100, .08)], skill)
 
 
 # ---------- 차량 승무원 등급 (MODULE_CREW §5-A, 2026-12-12) ----------
 def crew_aim_mul(gunner):
     """포수 사격 → 조준 흔들림 k_aim (MODULE_CREW §5-A.1 확정 곡선) ÷ 숙련(45) 0.30."""
-    return _interp([(0, .42), (15, .38), (30, .34), (45, .30), (60, .26), (75, .20), (90, .13), (100, .10)], gunner) / .30
+    return interp([(0, .42), (15, .38), (30, .34), (45, .30), (60, .26), (75, .20), (90, .13), (100, .10)], gunner) / .30
 
 
 def crew_obs_mul(commander):
     """전차장 관측 → 식별 거리 배율 (시험값, 승무원 곡선 모양)."""
-    return _interp([(0, .75), (15, .8), (30, .9), (45, 1.0), (60, 1.08), (75, 1.15), (90, 1.3), (100, 1.4)], commander)
+    return interp([(0, .75), (15, .8), (30, .9), (45, 1.0), (60, 1.08), (75, 1.15), (90, 1.3), (100, 1.4)], commander)
 
 
 # ---------- 전차 지원 (2026-12-12, 시험) ----------
 # 정면만: 차체 하단 55%·포탑 상단 45%. CE는 전차 정본(vehicles/tanks/1989), 0° 정면.
 TANK = {
-    "E": dict(name="T-80B (1984)", hp=1200, ce=(540, 575), w=3.6, h=2.2, shell="125mm HE", he=15, reload=8.0, coax="7.62"),
-    "W": dict(name="M1A1", hp=1200, ce=(740, 820), w=3.66, h=2.44, shell="HEP", he=12, reload=8.0, coax="7.62"),
+    "E": dict(name="T-80B (1984)", hp=1200, ce=(540, 575), w=3.6, h=2.2, shell="125mm HE", he=15, reload=8.0, coax="7.62",
+              L=6.98, side=((1.0, 185),), tside=215, rear=(40, 70), top=45, glacis="경사 상부", zt="short"),
+    "W": dict(name="M1A1", hp=1200, ce=(740, 820), w=3.66, h=2.44, shell="HEP", he=12, reload=8.0, coax="7.62",
+              L=7.92, side=((0.47, 270), (0.53, 115)), tside=340, rear=(40, 55), top=40, glacis="극경사", zt="long"),
 }   # he = 대보병 고폭 적재(시험 가정): T-80B 3OF26, M1A1 M830 HEAT-MP
 COAX_BURST, COAX_INTERVAL, COAX_SIG = 8, 3.0, 1.0      # 공축 기관총: 8발 점사, 3초마다, 산포 mrad
+
+
+# ---------- 전차 피격면: 방위·내리꽂는 각도 (2026-12-12, SIDE_OBLIQUE_HITS §2 · ANGLE_RICOCHET_FUZE §4 · UPPER_ARMOR) ----------
+# 방위별 투영 분포(차체 전면, 차체 측면, 포탑 전면, 포탑 측면) — SIDE_OBLIQUE_HITS §2 표(포탑 = 차체 방향)
+ZONE_BY_BEARING = {
+    "long":  [(0, (.55, 0, .45, 0)), (30, (.12, .43, .27, .18)), (45, (0, .55, .04, .41)), (90, (0, .55, 0, .45))],   # 에이브럼스
+    "short": [(0, (.54, 0, .46, 0)), (30, (.19, .35, .41, .05)), (45, (0, .54, .26, .19)), (90, (0, .54, 0, .46))],   # T-72·T-80
+}
+
+
+def zone_probs(kind, phi):
+    """phi = 방위(0 정면, 90 측면, 180 후면). 90 넘으면 후면 쪽으로 대칭(전면 몫 → 후면)."""
+    rear = phi > 90
+    ph = 180 - phi if rear else phi
+    tab = ZONE_BY_BEARING[kind]
+    for (a, u), (b, v) in zip(tab, tab[1:]):
+        if ph <= b:
+            f = (ph - a) / (b - a)
+            hf, hs, tf, ts = (u[i] + (v[i] - u[i]) * f for i in range(4))
+            break
+    return rear, hf, hs, tf, ts
+
+
+# 내리꽂는 각도 → 차체 전면 경사판 두께 배율 (ANGLE_RICOCHET_FUZE §4, 헬기 ATGM 규칙 재사용)
+GLACIS_MUL = {"극경사": [(0, 1.0), (10, .80), (20, .65), (30, .55)], "경사 상부": [(0, 1.0), (10, .90), (20, .80), (30, .72)]}
+GLACIS_SHARE = 0.5          # 차체 전면 명중 중 상부 경사판 띠 몫(시험값)
+
+
+def heat_angle_mul(theta):
+    """HEAT 계열 입사각 배율: 0° 1.0, 30° 0.866, 60° 0.5 (AT_WEAPONS 표 규칙), 80° 0.2, 그 너머 0.2."""
+    return interp([(0, 1.0), (30, .866), (60, .5), (80, .2), (90, .2)], theta)
+
+
+def top_hit_prob(L, W, face_area, alpha_deg):
+    """상부 피탄 확률 = 보이는 윗면 ÷ (윗면 + 정면·측면 투영) — 내리꽂는 각도 alpha (시험값)."""
+    a = math.radians(alpha_deg)
+    top = L * W * math.sin(a)
+    return top / (top + face_area * math.cos(a)) if a > 0 else 0.0
+
+# 사격 위치 높이(시가지 건물 층, m) — 시험값. 숲·개활지는 지면(0)
+SHOOTER_ELEV = {"시가지": (0.0, 3.0, 6.0, 9.0)}
+FLANK_POS = (60.0, 50.0)    # 측면 매복: 방어선 끝에서 옆으로 60m, 앞으로 50m(공격 축 옆)
+AT_MIN_PEN_P = 0.25         # 전차를 쏠지: 관통 기대 확률이 이 값 이상일 때만(AI 시험값). 50% 이상이면 IFV보다 먼저

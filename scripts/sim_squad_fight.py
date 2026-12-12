@@ -99,7 +99,7 @@ def p_rect(w, h, s):
     return math.erf(w / 2 / (s * math.sqrt(2))) * math.erf(h / 2 / (s * math.sqrt(2)))
 
 
-def run(rng, terrain, att_side="E", n_att=1, arm_sov="6B2", skill_w=45, skill_e=45, force=False, ifv=0, at=False, ifv_pos="back", armor_buff=False, at_prio=False, ifv_smoke=False, pre_smoke=False, smoke_kind="ir", frag="old", recon=False, tfix=False, spall=False, at_real=False, crew=45, tank=0):
+def run(rng, terrain, att_side="E", n_att=1, arm_sov="6B2", skill_w=45, skill_e=45, force=False, ifv=0, at=False, ifv_pos="back", armor_buff=False, at_prio=False, ifv_smoke=False, pre_smoke=False, smoke_kind="ir", frag="old", recon=False, tfix=False, spall=False, at_real=False, crew=45, tank=0, elev=False, flank=False, hide=1.0):
     random.seed(rng.random())
     T = TERRAIN[terrain]
     att, dfn = make_squads(rng, att_side, terrain, n_att, arm_sov, skill_w, skill_e)
@@ -125,6 +125,54 @@ def run(rng, terrain, att_side="E", n_att=1, arm_sov="6B2", skill_w=45, skill_e=
     tanks = [dict(kind="tank", hp=TK["hp"], x=0.0 + 30 * k, alive=True, fired_t=-99.0, smoke=1 if ifv_smoke else 0, sm0=-1.0, sm1=-1.0,
                   w=TK["w"], h=TK["h"], he=TK["he"], gun_t=rng.uniform(0, 3), coax_t=rng.uniform(0, 2)) for k in range(tank)]
     GUN_MUL, OBS_MUL = crew_aim_mul(crew), crew_obs_mul(crew)
+
+    def tank_geom(V, w, elev_m):
+        """사수 w에서 본 전차: 방위 phi, 내리꽂는 각도 alpha, 투영 폭."""
+        dx, dy = w.x - V["x"], V["y"] - w.y        # 전차는 -y 방향으로 진행
+        phi = math.degrees(math.atan2(abs(dx), dy)) if (dx or dy) else 0.0
+        d = math.hypot(dx, dy)
+        alpha = math.degrees(math.atan2(elev_m, d)) if elev_m > 0 else 0.0
+        pr = math.radians(min(phi, 180 - phi) if phi <= 180 else 0)
+        width = TK["w"] * abs(math.cos(pr)) + TK["L"] * abs(math.sin(pr))
+        return phi, alpha, width
+
+    def tank_zone(phi, alpha, width, a, rng_):
+        """한 발의 피격면 → (구역 이름, 유효 관통, 방호 CE)."""
+        if rng_.random() < top_hit_prob(TK["L"], TK["w"], width * TK["h"], alpha):
+            return "상부", a["pen"] * heat_angle_mul(max(0.0, 90 - alpha - 30)), TK["top"]   # 윗면 입사각 대략 90-α, 경사 30° 보정(시험)
+        rear, hf, hs, tf, ts = zone_probs(TK["zt"], phi)
+        z = rng_.choices(("hf", "hs", "tf", "ts"), weights=(hf, hs, tf, ts))[0]
+        ph = 180 - phi if rear else phi
+        if z in ("hf", "tf"):                       # 전면(또는 후면) 판, 입사각 = 방위
+            th = ph
+            if rear:
+                ce = TK["rear"][0] if z == "hf" else TK["rear"][1]
+            elif z == "hf":
+                ce = TK["ce"][0]
+                if alpha > 0 and rng_.random() < GLACIS_SHARE:
+                    ce *= interp(GLACIS_MUL[TK["glacis"]], alpha)
+            else:
+                ce = TK["ce"][1]
+        else:                                       # 측면 판, 입사각 = 90 − 방위
+            th = 90 - ph
+            if z == "hs":
+                r = rng_.random(); acc = 0.0; ce = TK["side"][-1][1]
+                for frac, c in TK["side"]:
+                    acc += frac
+                    if r < acc:
+                        ce = c; break
+            else:
+                ce = TK["tside"]
+        return {"hf": "차체 전면", "hs": "차체 측면", "tf": "포탑 전면", "ts": "포탑 측면"}[z] + (" (후면)" if rear and z in ("hf", "tf") else ""), a["pen"] * heat_angle_mul(th), ce
+
+    def tank_pen_p(V, w, a):
+        phi, alpha, width = tank_geom(V, w, a["elev"])
+        r = random.Random(7)                       # 사수가 아는 대략의 관통 가망(고정 난수로 40발 어림)
+        n = 0
+        for _ in range(40):
+            _, peff, ce = tank_zone(phi, alpha, width, a, r)
+            n += peff >= ce
+        return n / 40
     # 방어 측 대전차화기 (AT_WEAPONS.md): 소련 방어 = RPG-7(PG-7VL) 1정 + RPG-22 2발, 서방 방어 = 드래곤 II 1기 + AT4 2발
     at_list = []
     if at:
@@ -133,6 +181,11 @@ def run(rng, terrain, att_side="E", n_att=1, arm_sov="6B2", skill_w=45, skill_e=
         for a in at_list:
             a["next"] = 0.0
             a["prog"] = 0.0
+            a["elev"] = rng.choice(SHOOTER_ELEV[terrain]) if elev and terrain in SHOOTER_ELEV else 0.0
+        if flank and at_list:                      # 측면 매복: 주 대전차화기 사수를 공격 축 옆으로
+            w0 = at_list[0]["who"]
+            w0.x, w0.y = max(f.x for f in dfn) + FLANK_POS[0], FLANK_POS[1]
+            w0.hide = hide                          # 준비된 매복 은폐(쏘기 전까지 발견 거리 배율)
 
     def is_att(s):
         return id(s) in att_set
@@ -155,7 +208,7 @@ def run(rng, terrain, att_side="E", n_att=1, arm_sov="6B2", skill_w=45, skill_e=
         return T["exp_def"]
 
     def conceal(s):
-        return T["conc_att"] if is_att(s) else T["conc_def"]
+        return (T["conc_att"] if is_att(s) else T["conc_def"]) * getattr(s, "hide", 1.0)
 
     def ident_range(obs, tg):
         size = math.sqrt(0.45 * SIL_H[posture(tg)] * exposure(tg) / 8.3)
@@ -314,7 +367,7 @@ def run(rng, terrain, att_side="E", n_att=1, arm_sov="6B2", skill_w=45, skill_e=
                     continue
                 d = math.hypot(f.x - 15, f.y - vy)
                 size = math.sqrt(0.45 * SIL_H["prone"] * T["exp_def"] / 8.3)
-                r_id = 3000 * size * T["conc_def"] * (2.0 if t - f.fired_t < 5 else 1.0) * OBS_MUL   # 차량 광학·열상, 전차장 관측
+                r_id = 3000 * size * T["conc_def"] * getattr(f, "hide", 1.0) * (2.0 if t - f.fired_t < 5 else 1.0) * OBS_MUL   # 차량 광학·열상, 전차장 관측
                 if d <= r_id or t - f.fired_t < 8:
                     cand.append((d, f, d <= r_id))
             if not cand and not recon:
@@ -388,7 +441,7 @@ def run(rng, terrain, att_side="E", n_att=1, arm_sov="6B2", skill_w=45, skill_e=
                     continue
                 d = math.hypot(f.x - vx, f.y - vy)
                 size = math.sqrt(0.45 * SIL_H["prone"] * T["exp_def"] / 8.3)
-                r_id = 3000 * size * T["conc_def"] * (2.0 if t - f.fired_t < 5 else 1.0) * OBS_MUL
+                r_id = 3000 * size * T["conc_def"] * getattr(f, "hide", 1.0) * (2.0 if t - f.fired_t < 5 else 1.0) * OBS_MUL
                 if d <= r_id or t - f.fired_t < 8:
                     cand.append((d, f, d <= r_id))
             ok = [c for c in cand if c[1].effective]
@@ -453,11 +506,13 @@ def run(rng, terrain, att_side="E", n_att=1, arm_sov="6B2", skill_w=45, skill_e=
                 a["prog"] = max(0.0, a["prog"] - DT / 2)
                 continue
             live = [V for V in ifvs + tanks if V["alive"] and not (V["sm0"] <= t <= V["sm1"])
-                    and (V.get("kind") != "tank" or a["pen"] >= TK["ce"][0])]   # 정면을 못 뚫는 전차는 안 쏨
+                    and (V.get("kind") != "tank" or tank_pen_p(V, w, a) >= AT_MIN_PEN_P)]   # 뚫을 가망이 없는 전차는 안 쏨
             if not live:
                 a["prog"] = max(0.0, a["prog"] - DT / 2)
                 continue
-            V = min(live, key=lambda V: math.hypot(V["x"] - w.x, V["y"] - w.y))
+            # 표적: 잘 뚫리는 전차(측면·상부가 드러남, 관통 가망 50% 이상)를 먼저, 아니면 가까운 차량 (AI 시험값)
+            V = min(live, key=lambda V: (0 if V.get("kind") == "tank" and tank_pen_p(V, w, a) >= 0.5 else 1,
+                                         math.hypot(V["x"] - w.x, V["y"] - w.y)))
             d = math.hypot(V["x"] - w.x, V["y"] - w.y)
             if d > a["rng"] or (a["guided"] and d < 65):
                 a["prog"] = max(0.0, a["prog"] - DT / 2)
@@ -492,7 +547,7 @@ def run(rng, terrain, att_side="E", n_att=1, arm_sov="6B2", skill_w=45, skill_e=
                 sig = 1.35 * frac * (at_skill_sig(w.skill) if at_real else 1.0) * (1 + frac * frac) / 2 * (2.0 if w.stage() == 3 else 1.15 if w.stage() == 2 else 1.0) * aim_mul \
                     * ((AT_COMBAT_SIG * (AT_UNDER_FIRE_SIG if under else 1.0)) if at_real else 1.0)
                 lead = 3.0 * d / a["vel"] * (at_skill_lead(w.skill) if at_real else 0.25)                     # IFV는 엄호 중 천천히 움직임(초속 3m)
-                VW, VH = (V["w"], V["h"]) if V.get("kind") == "tank" else (IFV_W, IFV_H)
+                VW, VH = (tank_geom(V, w, a["elev"])[2], V["h"]) if V.get("kind") == "tank" else (IFV_W, IFV_H)
                 p = p_rect(VW, VH, math.hypot(sig, lead)) * (math.erf(VH / 2 / (sig * math.sqrt(2))) / max(1e-9, math.erf(VH / 2 / (math.hypot(sig, lead) * math.sqrt(2)))))
                 p = min(1.0, p)
             log.setdefault("at_shots", 0); log["at_shots"] += 1
@@ -503,9 +558,11 @@ def run(rng, terrain, att_side="E", n_att=1, arm_sov="6B2", skill_w=45, skill_e=
             if rng.random() < p:
                 log.setdefault("at_hits", 0); log["at_hits"] += 1
                 if V.get("kind") == "tank":
-                    ce = TK["ce"][0] if rng.random() < 0.55 else TK["ce"][1]    # 차체 55% / 포탑 45%
-                    if a["pen"] >= ce:
+                    zname, peff, ce = tank_zone(*tank_geom(V, w, a["elev"]), a, rng)
+                    log.setdefault("tz", {}); log["tz"][zname] = log["tz"].get(zname, 0) + 1
+                    if peff >= ce:
                         V["hp"] -= a["hp"]
+                        log.setdefault("tank_pen", 0); log["tank_pen"] += 1
                     else:
                         log["tank_nonpen"] += 1
                 else:
@@ -651,11 +708,16 @@ def summary(label, N, **kw):
     rec = fh = 0
     ats = ath = atb = 0
     tkl = tkhe = 0
+    tkp = tkn = 0
+    tz = {}
     for _ in range(N):
         r, t, att, dfn, log = run(rng, **kw)
         lost += log.get("ifv_lost", 0)
         ats += log.get("at_shots", 0); ath += log.get("at_hits", 0); atb += log.get("at_balk", 0)
         tkl += log.get("tank_lost", 0); tkhe += log.get("tank_he", 0)
+        tkp += log.get("tank_pen", 0); tkn += log.get("tank_nonpen", 0)
+        for zn, c in log.get("tz", {}).items():
+            tz[zn] = tz.get(zn, 0) + c
         rec += log.get("recon_rds", 0); fh += log.get("frag_hits", 0)
         res[r] = res.get(r, 0) + 1
         cas_a += sum(not s.effective for s in att)
@@ -671,6 +733,10 @@ def summary(label, N, **kw):
         extra += f" {ats/N:.2f} | {ath/max(1,ats)*100:.0f}% | {atb/N:.2f} |"
     if "tank" in sys.argv:
         extra += f" {tkl/N:.2f} | {tkhe/N:.1f} |"
+    if "ambush" in sys.argv:
+        tot = sum(tz.values()) or 1
+        zs = ", ".join(f"{k} {v/tot*100:.0f}%" for k, v in sorted(tz.items(), key=lambda z: -z[1]))
+        extra += f" {(tkp+tkn)/N:.2f} | {tkp/max(1,tkp+tkn)*100:.0f}% | {tkl/N:.2f} | {zs} |"
     print(f"| {label} | {succ:.0f}% | {cas_a/N:.1f} ({dead_a/N:.1f}) | {cas_d/N:.1f} ({dead_d/N:.1f}) | {tt/N:.0f}s | {hits/max(1,shots)*100:.1f}%{ifv_txt} |{extra}")
 
 
@@ -686,6 +752,21 @@ if __name__ == "__main__":
                 summary(f"{terr} · {lab} 같이 1:1 — 실전 요인", N, **base, at_real=True)
                 summary(f"{terr} · {lab} 같이 1:1 — 실전 요인 + 정찰 사격", N, **base, at_real=True, recon=True)
                 summary(f"{terr} · {lab} 같이 2:1 2대 — 실전 요인", N, **dict(base, n_att=2, ifv=2), at_real=True)
+        sys.exit()
+    if "ambush" in sys.argv:
+        print("| 조건 | 공격 성공 | 공격 측 전투 불능 (사망) | 방어 측 전투 불능 (사망) | 평균 시간 | 소화기 명중률 | IFV 손실 | 정찰 사격 탄 수 | 파편 명중 조각 | 대전차 발사/판 | 대전차 명중률 | 망설임/판 | 전차 피탄/판 | 전차 관통률 | 전차 손실 | 피탄 구역 |")
+        print("|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|")
+        for terr in ("숲", "시가지"):
+            for side, lab in (("E", "소련 BMP-2 + T-80B"), ("W", "서방 M2A2 + M1A1")):
+                base = dict(terrain=terr, att_side=side, at=True, ifv_pos="with", armor_buff=True, frag="count", tfix=True, spall=True, at_real=True, recon=True, ifv=1, tank=1)
+                summary(f"{terr} · {lab} 1:1 — 정면 방어선", N, **base)
+                if terr == "시가지":
+                    summary(f"{terr} · {lab} 1:1 — 건물 층(0·3·6·9m)", N, **base, elev=True)
+                summary(f"{terr} · {lab} 1:1 — 측면 매복", N, **base, flank=True)
+                summary(f"{terr} · {lab} 1:1 — 측면 매복(위장, 발견 거리 ×0.4)", N, **base, flank=True, hide=0.4)
+                if terr == "시가지":
+                    summary(f"{terr} · {lab} 1:1 — 측면 매복 + 건물 층", N, **base, flank=True, elev=True)
+                    summary(f"{terr} · {lab} 1:1 — 측면 매복(위장) + 건물 층", N, **base, flank=True, elev=True, hide=0.4)
         sys.exit()
     if "tank" in sys.argv:
         print("| 조건 | 공격 성공 | 공격 측 전투 불능 (사망) | 방어 측 전투 불능 (사망) | 평균 시간 | 소화기 명중률 | IFV 손실 | 정찰 사격 탄 수 | 파편 명중 조각 | 대전차 발사/판 | 대전차 명중률 | 망설임/판 | 전차 손실 | 전차 고폭 발수 |")
