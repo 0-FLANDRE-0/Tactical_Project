@@ -146,7 +146,7 @@ class Soldier:
         return 4 if s >= 80 else 3 if s >= 60 else 2 if s >= 40 else 1 if s >= 20 else 0
 
     def add_stress(self, v, t):
-        self.stress = min(100.0, self.stress + v * spirit_mul(45))
+        self.stress = min(100.0, self.stress + v * spirit_mul(45) * getattr(self, "buff", 1.0))
         self.last_ev = t
 
 
@@ -181,7 +181,7 @@ def p_rect(w, h, s):
     return math.erf(w / 2 / (s * math.sqrt(2))) * math.erf(h / 2 / (s * math.sqrt(2)))
 
 
-def run(rng, terrain, att_side="E", n_att=1, arm_sov="6B2", skill_w=45, skill_e=45, force=False, ifv=0, at=False):
+def run(rng, terrain, att_side="E", n_att=1, arm_sov="6B2", skill_w=45, skill_e=45, force=False, ifv=0, at=False, ifv_pos="back", armor_buff=False):
     random.seed(rng.random())
     T = TERRAIN[terrain]
     att, dfn = make_squads(rng, att_side, terrain, n_att, arm_sov, skill_w, skill_e)
@@ -253,6 +253,13 @@ def run(rng, terrain, att_side="E", n_att=1, arm_sov="6B2", skill_w=45, skill_e=
                 spd = 2.5 * (0.7 if s.stage() == 2 else 1.0)
                 s.y = max(40.0, s.y - spd * DT)
 
+        # ---- 장갑 엄호 효과: 아군 IFV 가까이(공격 측) — 스트레스 증가 배율 ----
+        for m in att:
+            m.buff = 1.0
+            if armor_buff:
+                dmin = min((math.hypot(V["x"] - m.x, V.get("y", 1e9) - m.y) for V in ifvs if V["alive"]), default=1e9)
+                m.buff = 0.6 if dmin <= 50 else 0.75 if dmin <= 100 else 1.0
+
         # ---- 사격 ----
         for s in every:
             if not s.effective or s.moving or s.aiding or s.stage() >= 4:
@@ -322,7 +329,9 @@ def run(rng, terrain, att_side="E", n_att=1, arm_sov="6B2", skill_w=45, skill_e=
             if not V["alive"]:
                 continue
             # 보병 뒤 150m에서 따라오며 엄호. 숲·시가지는 시야가 막혀 그 거리까지 다가와야 쏜다(GROUND_OBSERVATION §4-H)
-            V["y"] = min(min(s.y for s in att) + 150, {"개활지": 1e9, "숲": 150.0, "시가지": 200.0}[terrain])
+            front_y = min(s.y for s in att if s.alive) if any(s.alive for s in att) else 40.0
+            off = {"back": 150.0, "with": 0.0, "front": -50.0}[ifv_pos]
+            V["y"] = max(20.0, min(front_y + off, {"개활지": 1e9, "숲": 150.0, "시가지": 200.0}[terrain]))
             key = f"ifv{k}"
             log.setdefault(key, rng.uniform(0, 3))
             if t < log[key]:
@@ -547,6 +556,14 @@ if __name__ == "__main__":
     if "at" in sys.argv:
         print("| 조건 | 공격 성공 | 공격 측 전투 불능 (사망) | 방어 측 전투 불능 (사망) | 평균 시간 | 소화기 명중률 | IFV 손실 |")
         print("|---|---:|---:|---:|---:|---:|---:|")
+        if "pos" in sys.argv:
+            for terr in ("개활지", "숲", "시가지"):
+                for side, lab in (("E", "소련 + BMP-2"), ("W", "서방 + M2A2")):
+                    for pos, pl in (("back", "뒤 150m"), ("with", "같이"), ("front", "앞 50m")):
+                        summary(f"{terr} · {lab} 1대 {pl}, 1:1, 엄호 효과", N, terrain=terr, att_side=side, ifv=1, at=True, ifv_pos=pos, armor_buff=True)
+                    summary(f"{terr} · {lab} 1대 같이, 1:1, 엄호 효과 없음", N, terrain=terr, att_side=side, ifv=1, at=True, ifv_pos="with")
+                    summary(f"{terr} · {lab} 2대 같이, 2:1, 엄호 효과", N, terrain=terr, att_side=side, n_att=2, ifv=2, at=True, ifv_pos="with", armor_buff=True)
+            sys.exit()
         for terr in ("개활지", "숲", "시가지"):
             for side, lab, v in (("E", "소련 + BMP-2", "BMP-2"), ("W", "서방 + M2A2", "M2A2")):
                 summary(f"{terr} · {lab} 1대, 1:1, 대전차화기 없음", N, terrain=terr, att_side=side, ifv=1)
