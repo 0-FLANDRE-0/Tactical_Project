@@ -12,11 +12,43 @@ def grid(w, h, cell=50):
 
 SECTORS = {"정사각 3.6x3.6km": (3600, 3600), "길쭉 5.2x2.5km": (5200, 2500)}
 
+EDGE_K = 0.5   # 섹터 밖으로 나간 면적 중 안쪽으로 보정해 주는 비율
+COMP = True
+RING = float(sys.argv[2]) if len(sys.argv) > 2 else 0.5
+OBJ_TROOP = 0.05                       # 병력만 있을 때
+OBJ_MAX = {1: 0.10, 2: 0.12, 3: 0.15}  # CP 바로 옆일 때(단계별)
+
+def eff_r(X, Y, x, y, t, cell=50):
+    """섹터 밖으로 잘린 면적 × EDGE_K 만큼 반경을 늘려 안쪽을 더 덮게 한다."""
+    r = R[t]
+    if not COMP: return r
+    full = np.pi*r*r
+    inside = ((X-x)**2+(Y-y)**2 <= r*r).sum()*cell*cell
+    target = inside + EDGE_K*max(0, full-inside)
+    lo, hi = r, r*3
+    for _ in range(20):
+        m = (lo+hi)/2
+        if ((X-x)**2+(Y-y)**2 <= m*m).sum()*cell*cell < target: lo = m
+        else: hi = m
+    return lo
+
 def cover(X, Y, cps):
-    m = np.zeros(X.shape, int)  # 최고 단계
+    m = np.zeros(X.shape)  # 최고 단계. 보정으로 늘어난 고리는 0.5(어떤 적 범위에도 짐)
     for (x, y, t) in cps:
-        m = np.where((X-x)**2+(Y-y)**2 <= R[t]**2, np.maximum(m, t), m)
+        rr = eff_r(X, Y, x, y, t); d2 = (X-x)**2+(Y-y)**2
+        m = np.where(d2 <= rr**2, np.maximum(m, RING), m)
+        m = np.where(d2 <= R[t]**2, np.maximum(m, t), m)
     return m
+
+def obj_bonus(objs, cps, X, Y):
+    b = 0
+    for (ox, oy) in objs:
+        best = OBJ_TROOP
+        for (x, y, t) in cps:
+            d = np.hypot(ox-x, oy-y); rr = eff_r(X, Y, x, y, t)
+            if d <= rr: best = max(best, OBJ_TROOP + (OBJ_MAX[t]-OBJ_TROOP)*(1-d/rr))
+        b += best
+    return b
 
 def greedy(X, Y, tiers, w, h, cand=150, edge=False):
     cps = []
@@ -58,5 +90,16 @@ for name, (w, h) in SECTORS.items():
         r = np.array(res)
         print(f"{la} vs {lb}: {r[:,0].mean():5.1%} : {r[:,1].mean():5.1%}  (A 우세 {np.mean(r[:,0] > r[:,1]):.0%})")
     # 4) 목표만 잡기: CP1 하나 + 목표 n개 → 소유선 50% 넘나
-    c1 = (cover(X, Y, [(w/2, h/2, 1)]) > 0).mean()
-    print("CP1 1개 + 목표: " + ", ".join(f"{n}개 {min(1, c1+OBJ_BONUS*n):.0%}" for n in (1, 2, 3)))
+    for t in (1, 2, 3):
+        cps = [(w/2, h/2, t)]; c = (cover(X, Y, cps) > 0).mean(); out = []
+        for n in (1, 2, 3):
+            vals = []
+            for _ in range(200):  # 목표는 CP 반경 안 무작위 위치
+                objs = []
+                while len(objs) < n:
+                    ox, oy = rng.uniform(0, w), rng.uniform(0, h)
+                    if np.hypot(ox-w/2, oy-h/2) <= R[t]: objs.append((ox, oy))
+                vals.append(min(1, c+obj_bonus(objs, cps, X, Y)))
+            out.append(f"{n}개 {np.mean(vals):.0%}(최대 {np.max(vals):.0%})")
+        print(f"CP{t} 중앙 + 범위 안 목표: " + ", ".join(out))
+    print(f"병력만으로 목표 3개: +{3*OBJ_TROOP:.0%}")
