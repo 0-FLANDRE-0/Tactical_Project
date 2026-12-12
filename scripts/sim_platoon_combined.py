@@ -178,7 +178,7 @@ def resolve(V, rnd, phi, dx, alpha, rng, log):
 
 # ---------------- 한 판 ----------------
 def run(rng, terrain="숲", att_side="E", skill_a=45, skill_d=45, att_veh=3, att_tank=0, def_veh=3, def_extra=(),
-        att_extra=(), elev=False, flank=False, pre_smoke=False):
+        att_extra=(), elev=False, flank=False, pre_smoke=False, support="none"):
     T = TERRAIN[terrain]
     def_side = "W" if att_side == "E" else "E"
     if att_side == "W" and att_veh == 3:
@@ -211,6 +211,55 @@ def run(rng, terrain="숲", att_side="E", skill_a=45, skill_d=45, att_veh=3, att
     def is_att(s):
         return id(s) in att_set
 
+    # ---- 연막 구름 (ARTILLERY §1-F) ----
+    smokes = []
+
+    def seg_hits_rect(ax, ay, bx, by, c):
+        x0, x1 = c["x"] - c["w"] / 2, c["x"] + c["w"] / 2
+        y0, y1 = c["y"] - c["d"] / 2, c["y"] + c["d"] / 2
+        u0, u1 = 0.0, 1.0
+        dx, dy = bx - ax, by - ay
+        for p_, q_ in ((-dx, ax - x0), (dx, x1 - ax), (-dy, ay - y0), (dy, y1 - ay)):
+            if p_ == 0:
+                if q_ < 0:
+                    return False
+            else:
+                r_ = q_ / p_
+                if p_ < 0:
+                    u0 = max(u0, r_)
+                else:
+                    u1 = min(u1, r_)
+                if u0 > u1:
+                    return False
+        return True
+
+    def smoke_mul(ax, ay, bx, by, thermal):
+        """시선이 지나는 연막 구름들의 식별 거리 배율. 맨눈·광학 = 0(형성 중 0.5), 열상 = 인 연막 곡선."""
+        m = 1.0
+        for c in smokes:
+            if not (c["t0"] <= t <= c["t0"] + c["form"] + c["dur"]):
+                continue
+            if not seg_hits_rect(ax, ay, bx, by, c):
+                continue
+            forming = t < c["t0"] + c["form"]
+            if thermal:
+                m *= 0.8 if forming else phos_thermal_mul(t - c["t0"] - c["form"], c["dur"])
+            else:
+                m *= 0.5 if forming else 0.0
+            if m == 0.0:
+                break
+        return m
+
+    sus_y = rng.gauss(0, SUSPECT_ERR_Y[terrain])
+    xs_d = [f.x for f in dfn]
+    sus_x = (min(xs_d) - SUSPECT_PAD_X, max(xs_d) + SUSPECT_PAD_X)
+    mort = {"att": dict(MORTAR[att_side], left=MORTAR[att_side]["volleys"], next=5.0, sig=MORTAR_SIG0, aim=None),
+            "def": dict(MORTAR[def_side], left=MORTAR[def_side]["volleys"], next=0.0, sig=MORTAR_SIG0, aim=None)} \
+        if support in ("mortar", "smoke") else {}
+    sm_cfg = ARTY_SMOKE[att_side] if support == "smoke" else None
+    sm_next = 0.0
+    seen_att = []                                       # 방어 측이 이번 틱에 본 공격 측 병사(박격포 관측)
+
     def posture(s):
         return ("stand" if s.moving else "prone") if is_att(s) else "prone"
 
@@ -220,22 +269,26 @@ def run(rng, terrain="숲", att_side="E", skill_a=45, skill_d=45, att_veh=3, att
     def conceal(s):
         return (T["conc_att"] if is_att(s) else T["conc_def"]) * getattr(s, "hide", 1.0)
 
-    def ident_man(tg, base, extra=1.0):
+    def ident_man(tg, base, extra=1.0, frm=None, thermal=False):
         size = math.sqrt(0.45 * SIL_H[posture(tg)] * exposure(tg) / 8.3)
         r = base * size * conceal(tg) * extra
         if tg.moving:
             r *= 1.5
         if t - tg.fired_t < 5:
             r *= 2.0
+        if frm is not None and smokes:
+            r *= smoke_mul(frm[0], frm[1], tg.x, tg.y, thermal)
         return r
 
-    def ident_veh(V, base):
+    def ident_veh(V, base, frm=None, thermal=False):
         expo = HULL_DOWN_EXP if V["hull_down"] else 1.0
         size = math.sqrt(V["w"] * V["h"] * expo / 8.3)
         conc = T["conc_def"] if V["role"] == "def" else T["conc_att"]
         r = base * size * conc
         if t - V["fired_t"] < 5:
             r *= 2.0
+        if frm is not None and smokes:
+            r *= smoke_mul(frm[0], frm[1], V["x"], V["y"], thermal)
         return r
 
     def vis_ok(ax, ay, bx, by):
@@ -289,6 +342,59 @@ def run(rng, terrain="숲", att_side="E", skill_a=45, skill_d=45, att_veh=3, att
             dmin = min((math.hypot(V["x"] - m.x, V["y"] - m.y) for V in veh_a if V["alive"]), default=1e9)
             m.buff = next((mul for lim, mul in ARMOR_BUFF if dmin <= lim), 1.0)
 
+        # ---- 박격포·포병 연막 ----
+        if mort or sm_cfg:
+            a_front = min((s.y for s in att if s.alive and getattr(s, "ride", None) is None), default=1e9)
+            if sm_cfg and t >= sm_next and a_front > 100 and not riding or (sm_cfg and t >= sm_next and riding):
+                # 방어선 앞(y=+40)에 선형 차장, 구름이 열상에 뚫리기 전에(지속의 60%) 다시 쏨
+                n = max(1, math.ceil((sus_x[1] - sus_x[0] + 60) / sm_cfg["w"]))
+                for k in range(n):
+                    cx = sus_x[0] - 30 + (k + .5) * (sus_x[1] - sus_x[0] + 60) / n
+                    smokes.append(dict(x=cx + rng.gauss(0, ARTY_SMOKE_SIG * .5), y=40 + rng.gauss(0, ARTY_SMOKE_SIG * .5),
+                                       w=sm_cfg["w"], d=sm_cfg["d"], t0=t, form=sm_cfg["form"], dur=sm_cfg["dur"]))
+                log["smoke_rds"] = log.get("smoke_rds", 0) + n
+                sm_next = t + sm_cfg["form"] + sm_cfg["dur"] * sm_cfg["refire"]
+            smokes[:] = [c for c in smokes if t <= c["t0"] + c["form"] + c["dur"]]
+            for role, M in mort.items():
+                if M["left"] <= 0 or t < M["next"]:
+                    continue
+                if role == "att":
+                    if a_front < MORTAR_DANGER_CLOSE:
+                        continue
+                    aim = (rng.uniform(*sus_x), sus_y)                  # 매복 의심 선(숲 가장자리·건물 줄)
+                    tgts = dfn
+                else:
+                    vis_a = [f for f in seen_att if f.alive]
+                    if not vis_a or a_front < MORTAR_DANGER_CLOSE:
+                        continue
+                    f0 = rng.choice(vis_a)
+                    aim = (f0.x, f0.y)
+                    tgts = att
+                if M["aim"] is not None and math.hypot(aim[0] - M["aim"][0], aim[1] - M["aim"][1]) < 60:
+                    M["sig"] = max(MORTAR_SIG_MIN, M["sig"] * MORTAR_ADJ)   # 같은 곳을 계속 쏘면 조정
+                else:
+                    M["sig"] = MORTAR_SIG0
+                M["aim"] = aim
+                M["left"] -= 1
+                M["next"] = t + M["interval"]
+                log["mortar_" + role] = log.get("mortar_" + role, 0) + M["tubes"]
+                bias = (rng.gauss(0, M["sig"]), rng.gauss(0, M["sig"]))
+                for _ in range(M["tubes"]):
+                    bx = aim[0] + bias[0] + rng.gauss(0, MORTAR_SIG_MIN)
+                    by = aim[1] + bias[1] + rng.gauss(0, MORTAR_SIG_MIN)
+                    pool = [f for f in tgts if f.alive and getattr(f, "ride", None) is None]
+
+                    def _st(f, df, st0, pool_=pool):
+                        f.add_stress(st0 * df * (1.5 if exposure(f) >= 1.0 else 1.0) * (2 if t - f.quiet_since < 3 else 1), t)
+
+                    def _hit(f, fd, pool_=pool):
+                        log["mfrag_" + role] = log.get("mfrag_" + role, 0) + 1
+                        frag_wound(f, rng, t, pool_, fd, pen_serious=False)
+                    frag_burst(rng, bx, by, M["shell"], pool,
+                               lambda f: SIL_H[posture(f)] * (exposure(f) + (1 - exposure(f)) * (COVER_SPALL.get(terrain, {}).get(M["shell"], 0.0) if exposure(f) < 1 else 0.0)),
+                               _hit, _st)
+        seen_att = []
+
         # ---- 보병 소화기 ----
         for s in att + dfn:
             if not s.effective or s.moving or s.aiding or s.stage() >= 4 or getattr(s, "ride", None) is not None:
@@ -310,9 +416,11 @@ def run(rng, terrain="숲", att_side="E", skill_a=45, skill_d=45, att_veh=3, att
                 d = math.hypot(f.x - s.x, f.y - s.y)
                 if d > rmax:
                     continue
-                if d <= ident_man(f, EYE_IDENT):
+                if d <= ident_man(f, EYE_IDENT, frm=(s.x, s.y)):
                     vis.append((d + (40 if not f.effective else 0), d, f))
-                elif t - f.fired_t < BLIND_FIRE_WINDOW:
+                    if not is_att(s):
+                        seen_att.append(f)
+                elif t - f.fired_t < BLIND_FIRE_WINDOW and (not smokes or smoke_mul(s.x, s.y, f.x, f.y, False) > 0):
                     blind.append((d, d, f))
             unseen = not vis
             pool = vis or blind
@@ -364,7 +472,8 @@ def run(rng, terrain="숲", att_side="E", skill_a=45, skill_d=45, att_veh=3, att
             # 1) 적 차량
             seen_v = [(math.hypot(U["x"] - V["x"], U["y"] - V["y"]), U) for U in foes_v if U["alive"]
                       and vis_ok(V["x"], V["y"], U["x"], U["y"])]
-            seen_v = [(d, U) for d, U in seen_v if d <= ident_veh(U, obs * 1.6)]   # 차량은 사람보다 큼(크기 식에 이미) — 광학 배율
+            thermal = VEH_SENSOR[side] == "열상"
+            seen_v = [(d, U) for d, U in seen_v if d <= ident_veh(U, obs * 1.6, frm=(V["x"], V["y"]), thermal=thermal)]   # 차량은 사람보다 큼(크기 식에 이미) — 광학 배율
             fired = False
             if seen_v:
                 seen_v.sort(key=lambda z: (0 if z[1]["kind"] == "tank" else 1, z[0]))
@@ -422,7 +531,9 @@ def run(rng, terrain="숲", att_side="E", skill_a=45, skill_d=45, att_veh=3, att
                 if not f.alive or getattr(f, "ride", None) is not None or not vis_ok(V["x"], V["y"], f.x, f.y):
                     continue
                 d = math.hypot(f.x - V["x"], f.y - V["y"])
-                if d <= ident_man(f, obs, crew_obs_mul(skill_a if mine_att else skill_d)) or t - f.fired_t < 8:
+                sm_ok = (not smokes) or smoke_mul(V["x"], V["y"], f.x, f.y, thermal) > 0
+                if d <= ident_man(f, obs, crew_obs_mul(skill_a if mine_att else skill_d), frm=(V["x"], V["y"]), thermal=thermal) \
+                        or (t - f.fired_t < 8 and sm_ok):
                     cand.append((d, f))
             ok = [c for c in cand if c[1].effective]
             cand = ok or cand
@@ -473,7 +584,7 @@ def run(rng, terrain="숲", att_side="E", skill_a=45, skill_d=45, att_veh=3, att
                     if not U["alive"] or U.get("sm1", -1) >= t or not vis_ok(w.x, w.y, U["x"], U["y"]):
                         continue
                     d = math.hypot(U["x"] - w.x, U["y"] - w.y)
-                    if d > a["rng"] or d < a.get("minr", 65 if a.get("guided") else 0) or d > ident_veh(U, EYE_IDENT * 1.2):
+                    if d > a["rng"] or d < a.get("minr", 65 if a.get("guided") else 0) or d > ident_veh(U, EYE_IDENT * 1.2, frm=(w.x, w.y)):
                         continue
                     phi, dx = bearing(U, w.x, w.y)
                     alpha = math.degrees(math.atan2(a["elev"], d)) if a["elev"] else 0.0
@@ -597,6 +708,18 @@ def summary(label, N, **kw):
 
 if __name__ == "__main__":
     N = int(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1].isdigit() else 100
+    if "support" in sys.argv:
+        sides = [a for a in sys.argv if a in ("E", "W")] or ["E", "W"]
+        print("| 조건 | 공격 성공 | 공격 측 보병 전투 불능 | 방어 측 보병 전투 불능 | 공격 차량 손실 | 방어 차량 손실 | 보병 대전차 발사 (명중) | 차량 ATGM 발사 | 평균 시간 |")
+        print("|---|---:|---:|---:|---:|---:|---:|---:|---:|")
+        for terr in ("개활지", "숲", "시가지"):
+            for side in sides:
+                lab = "소련 BMP 소대 → 미군 브래들리 소대" if side == "E" else "미군 브래들리 소대 → 소련 BMP 소대"
+                for tk in (0, 3):
+                    tl = " + 전차 3" if tk else ""
+                    for sup, sl in (("none", "지원 없음"), ("mortar", "양측 박격포"), ("smoke", "양측 박격포 + 공격 측 포병 연막")):
+                        summary(f"{terr} · {lab}{tl} — {sl}", N, terrain=terr, att_side=side, att_tank=tk, support=sup)
+        sys.exit()
     print("| 조건 | 공격 성공 | 공격 측 보병 전투 불능 | 방어 측 보병 전투 불능 | 공격 차량 손실 | 방어 차량 손실 | 보병 대전차 발사 (명중) | 차량 ATGM 발사 | 평균 시간 |")
     print("|---|---:|---:|---:|---:|---:|---:|---:|---:|")
     for terr in ("개활지", "숲", "시가지"):

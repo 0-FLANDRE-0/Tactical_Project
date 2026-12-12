@@ -375,3 +375,28 @@ AT_EXTRA = {
     "SPG-9": dict(kind="SPG-9", ammo=6, rng=800, minr=0, hp=355, pen=335, guided=False, reload=6.0, vel=435.0, aim=6.0),
 }
 HULL_DOWN_EXP = 0.45       # 차체 은폐(방어 측 IFV 진지): 포탑만 노출
+
+
+# ---------- 박격포·포병 연막 (ARTILLERY §1-A·1-B·1-F, ARTILLERY_UNITS_1989 §2) — 소대 시험용 ----------
+# 파편 수: R50에서 역산(약 5.5·R50², ±20%), 조각 피해 12, 스트레스 기본 = R50 비례(155mm 25m → 9)
+FRAG.update({
+    "82mm":  ((10.0, 10.0), (440, 660), 12, 3.6),
+    "120mm 박격포": ((20.0, 20.0), (1760, 2640), 12, 7.2),     # 107mm M106·120mm 2S12 공통(R50 20m)
+})
+for _t in COVER_SPALL:                                         # 박격포: 고각으로 엄폐물 뒤에도 떨어짐(시험값)
+    COVER_SPALL[_t]["120mm 박격포"] = {"숲": .70, "시가지": .55}[_t]
+    COVER_SPALL[_t]["82mm"] = {"숲": .55, "시가지": .40}[_t]
+MORTAR = {"E": dict(name="2S12 120mm", tubes=3, shell="120mm 박격포", interval=20.0, volleys=16),
+          "W": dict(name="M106A2 107mm", tubes=3, shell="120mm 박격포", interval=20.0, volleys=16)}
+MORTAR_SIG0, MORTAR_ADJ, MORTAR_SIG_MIN = 40.0, 0.6, 12.0      # 관측 사격: 첫 일제 σ 40m, 일제마다 ×0.6, 포 고유 산포 하한(시험값)
+MORTAR_DANGER_CLOSE = 150.0                                     # 아군이 표적에서 이 거리 안이면 사격 중지(시험값)
+
+# 포병 연막 (ARTILLERY §1-F 표) — 공격 측이 방어선 앞에 선형 차장
+ARTY_SMOKE = {"E": dict(name="122mm 3D4", form=3.0, dur=60.0, w=30.0, d=20.0, phos=True, refire=0.6),
+              "W": dict(name="155mm M825", form=15.0, dur=240.0, w=150.0, d=50.0, phos=True, refire=0.6)}
+ARTY_SMOKE_SIG = 40.0                                           # 관측 사격 첫 일제 오차(연막도 고폭과 같은 정확도)
+
+
+def phos_thermal_mul(elapsed, dur):
+    """인 계열 연막의 열상 배율: 0.4 + 0.5 × (지난 시간 ÷ 지속)^1.5 (ARTILLERY §1-F, 사용자 확정)."""
+    return 0.4 + 0.5 * min(1.0, max(0.0, elapsed / dur)) ** 1.5
