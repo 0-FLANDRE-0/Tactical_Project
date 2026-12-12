@@ -181,7 +181,7 @@ def p_rect(w, h, s):
     return math.erf(w / 2 / (s * math.sqrt(2))) * math.erf(h / 2 / (s * math.sqrt(2)))
 
 
-def run(rng, terrain, att_side="E", n_att=1, arm_sov="6B2", skill_w=45, skill_e=45, force=False, ifv=0, at=False, ifv_pos="back", armor_buff=False):
+def run(rng, terrain, att_side="E", n_att=1, arm_sov="6B2", skill_w=45, skill_e=45, force=False, ifv=0, at=False, ifv_pos="back", armor_buff=False, at_prio=False, ifv_smoke=False, pre_smoke=False, smoke_kind="ir"):
     random.seed(rng.random())
     T = TERRAIN[terrain]
     att, dfn = make_squads(rng, att_side, terrain, n_att, arm_sov, skill_w, skill_e)
@@ -196,7 +196,10 @@ def run(rng, terrain, att_side="E", n_att=1, arm_sov="6B2", skill_w=45, skill_e=
     # IFV: 공격이 소련이면 BMP-2(HP 500), 서방이면 M2A2(HP 650). 정면 실루엣(대략)
     IFV_HP = 500 if att_side == "E" else 650
     IFV_W, IFV_H = (3.15, 2.45) if att_side == "E" else (3.6, 2.97)
-    ifvs = [dict(hp=IFV_HP, x=15.0 + 30 * k, alive=True, fired_t=-99.0) for k in range(ifv)]
+    # 연막: 서방 M2A2 = M257 8발(M76 적외선, 2초 형성, 60초 — 자기 열상도 막힘), 소련 BMP-2 = 902V 6발(3D6, 10초 형성, 75초)
+    SMOKE = (2.0, 60.0) if att_side == "W" else (10.0, 75.0)
+    ifvs = [dict(hp=IFV_HP, x=15.0 + 30 * k, alive=True, fired_t=-99.0, smoke=1 if ifv_smoke else 0, sm0=-1.0, sm1=-1.0)
+            for k in range(ifv)]
     log["ifv_lost"] = 0
     # 방어 측 대전차화기 (AT_WEAPONS.md): 소련 방어 = RPG-7(PG-7VL) 1정 + RPG-22 2발, 서방 방어 = 드래곤 II 1기 + AT4 2발
     at_list = []
@@ -287,6 +290,10 @@ def run(rng, terrain, att_side="E", n_att=1, arm_sov="6B2", skill_w=45, skill_e=
                 vis, unseen = blind, True
             vis.sort(key=lambda z: z[0] + (40 if not z[1].effective else 0))
             d, tg = vis[0] if rng.random() < .6 else vis[rng.randrange(len(vis))]
+            if at_prio and is_att(s) and any(V["alive"] and math.hypot(V["x"] - s.x, V.get("y", 1e9) - s.y) <= 150 for V in ifvs):
+                pri = [z for z in vis if any(a["who"] is z[1] and t - a.get("shot_t", -99) < 20 for a in at_list) and z[1].effective]
+                if pri:
+                    d, tg = pri[0]                       # 드러난 대전차 사수 1순위
             supp = s.stage() == 3
             s.cool = 60.0 / rpm * burst * (2.0 if supp else 1.0) * rng.uniform(.8, 1.2)
             s.fired_t = t
@@ -332,9 +339,15 @@ def run(rng, terrain, att_side="E", n_att=1, arm_sov="6B2", skill_w=45, skill_e=
             front_y = min(s.y for s in att if s.alive) if any(s.alive for s in att) else 40.0
             off = {"back": 150.0, "with": 0.0, "front": -50.0}[ifv_pos]
             V["y"] = max(20.0, min(front_y + off, {"개활지": 1e9, "숲": 150.0, "시가지": 200.0}[terrain]))
+            # 사전 연막: 대전차 위험 거리(300m) 안으로 들어가는 순간 일제
+            if pre_smoke and V["smoke"] and V["y"] <= 300:
+                V["smoke"] -= 1
+                V["sm0"], V["sm1"] = t, t + SMOKE[0] + SMOKE[1]     # 형성 동안도 진입 중이라 가린 것으로 봄(단순화)
+                log.setdefault("smoke_used", 0); log["smoke_used"] += 1
             key = f"ifv{k}"
             log.setdefault(key, rng.uniform(0, 3))
-            if t < log[key]:
+            own_blind = (V["sm0"] <= t <= V["sm1"]) and not (smoke_kind == "normal" and att_side == "W")   # M2A2 열상은 일반 연막 투과
+            if t < log[key] or own_blind:
                 continue
             vy = V["y"]
             cand = []
@@ -375,7 +388,7 @@ def run(rng, terrain, att_side="E", n_att=1, arm_sov="6B2", skill_w=45, skill_e=
             if w.stage() == 3 and rng.random() < 0.5:     # 제압(동요): 쏠 기회 절반
                 a["next"] = t + 2.0
                 continue
-            live = [V for V in ifvs if V["alive"]]
+            live = [V for V in ifvs if V["alive"] and not (V["sm0"] <= t <= V["sm1"])]
             if not live:
                 continue
             V = min(live, key=lambda V: math.hypot(V["x"] - w.x, V["y"] - w.y))
@@ -395,6 +408,10 @@ def run(rng, terrain, att_side="E", n_att=1, arm_sov="6B2", skill_w=45, skill_e=
                 p = p_rect(IFV_W, IFV_H, math.hypot(sig, lead)) * (math.erf(IFV_H / 2 / (sig * math.sqrt(2))) / max(1e-9, math.erf(IFV_H / 2 / (math.hypot(sig, lead) * math.sqrt(2)))))
                 p = min(1.0, p)
             log.setdefault("at_shots", 0); log["at_shots"] += 1
+            if V["smoke"] and rng.random() < 0.6:          # 발사 목격(SMOKE_OBSCURANTS §4-A 기본 60%) → 연막 일제
+                V["smoke"] -= 1
+                V["sm0"], V["sm1"] = t + SMOKE[0], t + SMOKE[0] + SMOKE[1]
+                log.setdefault("smoke_used", 0); log["smoke_used"] += 1
             if rng.random() < p:
                 log.setdefault("at_hits", 0); log["at_hits"] += 1
                 V["hp"] -= a["hp"] * 1.30
@@ -556,6 +573,26 @@ if __name__ == "__main__":
     if "at" in sys.argv:
         print("| 조건 | 공격 성공 | 공격 측 전투 불능 (사망) | 방어 측 전투 불능 (사망) | 평균 시간 | 소화기 명중률 | IFV 손실 |")
         print("|---|---:|---:|---:|---:|---:|---:|")
+        if "coop" in sys.argv:
+            for terr in ("개활지", "숲", "시가지"):
+                for side, lab in (("E", "소련 + BMP-2"), ("W", "서방 + M2A2")):
+                    base = dict(terrain=terr, att_side=side, ifv=1, at=True, ifv_pos="with", armor_buff=True)
+                    summary(f"{terr} · {lab} 같이 1:1 — 기본", N, **base)
+                    summary(f"{terr} · {lab} 같이 1:1 — 대전차 사수 1순위", N, **base, at_prio=True)
+                    summary(f"{terr} · {lab} 같이 1:1 — 1순위 + IFV 연막", N, **base, at_prio=True, ifv_smoke=True)
+                    summary(f"{terr} · {lab} 같이 2:1 2대 — 1순위 + IFV 연막", N, **dict(base, n_att=2, ifv=2), at_prio=True, ifv_smoke=True)
+            sys.exit()
+        if "presmoke" in sys.argv:
+            for terr in ("숲", "시가지"):
+                for side, lab in (("E", "소련 + BMP-2"), ("W", "서방 + M2A2")):
+                    base = dict(terrain=terr, att_side=side, ifv=1, at=True, ifv_pos="with", armor_buff=True, at_prio=True, ifv_smoke=True)
+                    summary(f"{terr} · {lab} 1:1 — 사전 연막", N, **base, pre_smoke=True)
+                    if side == "W":
+                        summary(f"{terr} · {lab} 1:1 — 사전 연막(일반, 열상 투과)", N, **base, pre_smoke=True, smoke_kind="normal")
+                    summary(f"{terr} · {lab} 2:1 2대 — 사전 연막", N, **dict(base, n_att=2, ifv=2), pre_smoke=True)
+                    if side == "W":
+                        summary(f"{terr} · {lab} 2:1 2대 — 사전 연막(일반, 열상 투과)", N, **dict(base, n_att=2, ifv=2), pre_smoke=True, smoke_kind="normal")
+            sys.exit()
         if "pos" in sys.argv:
             for terr in ("개활지", "숲", "시가지"):
                 for side, lab in (("E", "소련 + BMP-2"), ("W", "서방 + M2A2")):
