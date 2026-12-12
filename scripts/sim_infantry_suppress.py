@@ -3,24 +3,11 @@
 엎드린 9명 분대(5m 간격)에 기관총·소총 사격 → 절반/전원이 동요(60)에 들기까지 시간(중앙값).
 v2(사용자): 5m 안 스침부터 증가, 3m 부근 더 높게, 거리가 멀면 줄되 여전히 높게, 기관총은 일정 거리 넘으면 산포가 커지고 훑어 쏨.
 실행: python3 scripts/sim_infantry_suppress.py"""
-import random, math, statistics as S
+import os, sys, random, math, statistics as S
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from infantry_params import NEAR_ZONES as ZONES, MG_SWEEP_FROM, range_factor, near_add  # 공용 수치 (DESIGN §12)
 
-ZONES = ((1.0, 8.0), (3.0, 6.0), (5.0, 2.0))   # 지나간 거리 이내 → 증가
 AREA, HIT, SURPRISE = 0.2, 15.0, 2.0
-MG_SWEEP_FROM = 400.0                          # 이 거리 넘으면 기관총은 훑어 쏘기 + 산포 증가
-
-
-def range_factor(r):
-    """총탄 스침 증가량 거리 배율: 300m까지 1.0 → 800m 0.7 → 1,000m 이상 0.6."""
-    if r <= 300: return 1.0
-    if r <= 800: return 1.0 - 0.3 * (r - 300) / 500
-    return max(0.6, 0.7 - 0.1 * (r - 800) / 200)
-
-
-def near_add(d):
-    for lim, add in ZONES:
-        if d <= lim: return add
-    return 0.0
 
 
 def sim(src, rng_m, N=300, seed=3, T=120, sweep=True):

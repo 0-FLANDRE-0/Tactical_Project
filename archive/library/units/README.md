@@ -1,6 +1,6 @@
 # 보병 및 유닛 설계 라이브러리
 
-- [보병 개별 피해·부상·대전차 장비·분대 AI](infantry/DESIGN.md)
+- [보병 문서 목록](infantry/README.md) — 설계·방어구·탄약·대전차화기·차량 화기 대보병·시험 기록
 - [대형맵/LOS/분대 공통 판단 시스템](../systems/maps/LARGE_MAP_LOS_AND_AI.md)
 - [1989 전차·장갑차·헬기](../vehicles/README.md)
 

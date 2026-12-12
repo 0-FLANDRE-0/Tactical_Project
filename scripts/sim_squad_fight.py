@@ -8,101 +8,16 @@
 실행: python3 scripts/sim_squad_fight.py [회수]
 """
 import math
+import os
 import random
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 DT = 0.25
 TMAX = 480.0
 
-# ---------- 탄약 (ARMOR_AMMO §5-B): 상대 피해, 거리별 관통 ----------
-AMMO = {
-    "M855": (1.0, [(10, 13.8), (100, 11.8), (300, 8.3), (500, 5.6), (800, 3.2), (1000, 2.3)]),
-    "7N6": (0.94, [(10, 9.2), (100, 7.8), (300, 5.7), (500, 3.9), (800, 2.2), (1000, 1.6)]),
-    "7.62": (1.5, [(10, 13), (100, 12), (300, 9), (500, 7), (800, 4), (1000, 3)]),
-}
-
-
-def pen_at(ammo, r):
-    tab = AMMO[ammo][1]
-    if r <= tab[0][0]:
-        return tab[0][1]
-    for (r0, p0), (r1, p1) in zip(tab, tab[1:]):
-        if r <= r1:
-            return p0 + (p1 - p0) * (r - r0) / (r1 - r0)
-    return tab[-1][1]
-
-
-# 무기: (탄, 분당 발수(실사격), 점사, 무기 σ mrad, 교전 시작 거리)
-WEAPON = {
-    "M16A2": ("M855", 20, 1, 1.2, 500),
-    "M249": ("M855", 90, 5, 2.0, 700),
-    "AK-74": ("7N6", 20, 1, 1.2, 500),
-    "RPK-74": ("7N6", 60, 4, 2.0, 600),
-    "PKM": ("7.62", 100, 6, 1.5, 800),
-}
-
-# 방어구 (§7): 몸통 덮는 비율, 앞 방탄값, 헬멧 덮는 비율, 헬멧 방탄값, 헬멧 도탄
-ARMOR = {
-    "PASGT": (.85, 1.5, .70, 1.5, 0.0),
-    "6B2": (.45, 2.5, .55, 1.0, .25),
-    "6B3TM-01": (.45, 12.0, .55, 1.0, .25),
-    "없음": (0.0, 0.0, .55, 1.0, .25),
-}
-
-ZONE_MUL = {"머리": 2.5, "몸통": 1.0, "팔": 0.45, "다리": 0.5}
-POSTURE_ZONES = {
-    "stand": {"머리": .10, "몸통": .40, "팔": .20, "다리": .30},
-    "prone": {"머리": .30, "몸통": .30, "팔": .35, "다리": .05},
-    "cover": {"머리": .45, "몸통": .20, "팔": .35, "다리": 0.0},
-}
-SIL_H = {"stand": 1.5, "prone": 0.35}   # 뛰는 자세(숙여 달림) 1.5m, 엎드림 0.35m
-
-# 사격 능력 → 조준 오차 mrad (§11-B)
-def aim_err(skill):
-    pts = [(0, 4.0), (15, 3.4), (30, 2.7), (45, 2.0), (60, 1.6), (75, 1.3), (90, 1.0), (100, .8)]
-    for (a, x), (b, y) in zip(pts, pts[1:]):
-        if skill <= b:
-            return x + (y - x) * (skill - a) / (b - a)
-    return .8
-
-
-def first_aid_time(skill):
-    pts = [(15, 50), (45, 30), (75, 20), (100, 12)]
-    if skill <= 15:
-        return 50
-    for (a, x), (b, y) in zip(pts, pts[1:]):
-        if skill <= b:
-            return x + (y - x) * (skill - a) / (b - a)
-    return 12
-
-
-def spirit_mul(sk):
-    pts = [(0, 1.35), (15, 1.25), (30, 1.12), (45, 1.0), (60, .9), (75, .8), (90, .62), (100, .5)]
-    for (a, x), (b, y) in zip(pts, pts[1:]):
-        if sk <= b:
-            return x + (y - x) * (sk - a) / (b - a)
-    return .5
-
-
-# 스트레스 감소(차량 §8.7 × 1.5, 분당) — 전투 중은 40 아래로 안 내려가고 5초 무사건 후 절반 속도
-def decay_rate(st):
-    if st >= 80: return 45 * 1.5
-    if st >= 60: return 18 * 1.5
-    if st >= 40: return 12 * 1.5
-    return 7.5 * 1.5
-
-
-def range_factor(r):
-    if r <= 300: return 1.0
-    if r <= 800: return 1.0 - 0.3 * (r - 300) / 500
-    return max(.6, .7 - .1 * (r - 800) / 200)
-
-
-def near_add(d):
-    if d <= 1: return 8.0
-    if d <= 3: return 6.0
-    if d <= 5: return 2.0
-    return 0.0
+from infantry_params import *  # noqa: F401,F403 — 공용 수치 (문서 출처는 그 파일에)
 
 
 TERRAIN = {
@@ -194,24 +109,18 @@ def run(rng, terrain, att_side="E", n_att=1, arm_sov="6B2", skill_w=45, skill_e=
     best_front = min(s.y for s in att)
     progress_t = 0.0
     # IFV: 공격이 소련이면 BMP-2(HP 500), 서방이면 M2A2(HP 650). 정면 실루엣(대략)
-    IFV_HP = 500 if att_side == "E" else 650
-    IFV_W, IFV_H = (3.15, 2.45) if att_side == "E" else (3.6, 2.97)
+    IFV_HP_V = IFV_HP[att_side]
+    IFV_W, IFV_H = IFV_FRONT[att_side]
     # 연막: 서방 M2A2 = M257 8발(M76 적외선, 2초 형성, 60초 — 자기 열상도 막힘), 소련 BMP-2 = 902V 6발(3D6, 10초 형성, 75초)
     SMOKE = (2.0, 60.0) if att_side == "W" else (10.0, 75.0)
-    ifvs = [dict(hp=IFV_HP, x=15.0 + 30 * k, alive=True, fired_t=-99.0, smoke=1 if ifv_smoke else 0, sm0=-1.0, sm1=-1.0)
+    ifvs = [dict(hp=IFV_HP_V, x=15.0 + 30 * k, alive=True, fired_t=-99.0, smoke=1 if ifv_smoke else 0, sm0=-1.0, sm1=-1.0)
             for k in range(ifv)]
     log["ifv_lost"] = 0
     # 방어 측 대전차화기 (AT_WEAPONS.md): 소련 방어 = RPG-7(PG-7VL) 1정 + RPG-22 2발, 서방 방어 = 드래곤 II 1기 + AT4 2발
     at_list = []
     if at:
-        if att_side == "E":      # 서방 방어
-            at_list = [dict(kind="드래곤 II", who=dfn[2], ammo=3, rng=1000, hp=445, guided=True, reload=20.0, vel=100.0, aim=4.0),
-                       dict(kind="AT4", who=dfn[1], ammo=1, rng=300, hp=375, guided=False, reload=0.0, vel=285.0, aim=4.0),
-                       dict(kind="AT4", who=dfn[5], ammo=1, rng=300, hp=375, guided=False, reload=0.0, vel=285.0, aim=4.0)]
-        else:                    # 소련 방어
-            at_list = [dict(kind="RPG-7 PG-7VL", who=dfn[1], ammo=5, rng=300, hp=390, guided=False, reload=8.0, vel=200.0, aim=5.0),
-                       dict(kind="RPG-22", who=dfn[3], ammo=1, rng=250, hp=355, guided=False, reload=0.0, vel=133.0, aim=4.0),
-                       dict(kind="RPG-22", who=dfn[6], ammo=1, rng=250, hp=355, guided=False, reload=0.0, vel=133.0, aim=4.0)]
+        dside = "W" if att_side == "E" else "E"      # 방어 측 편성
+        at_list = [dict(a, who=dfn[a["idx"]]) for a in AT_SETS[dside]]
         for a in at_list:
             a["next"] = 0.0
             a["prog"] = 0.0
@@ -262,7 +171,7 @@ def run(rng, terrain, att_side="E", n_att=1, arm_sov="6B2", skill_w=45, skill_e=
             m.buff = 1.0
             if armor_buff:
                 dmin = min((math.hypot(V["x"] - m.x, V.get("y", 1e9) - m.y) for V in ifvs if V["alive"]), default=1e9)
-                m.buff = 0.6 if dmin <= 50 else 0.75 if dmin <= 100 else 1.0
+                m.buff = next((mul for lim, mul in ARMOR_BUFF if dmin <= lim), 1.0)
 
         # ---- 사격 ----
         for s in every:
@@ -274,7 +183,7 @@ def run(rng, terrain, att_side="E", n_att=1, arm_sov="6B2", skill_w=45, skill_e=
             ammo, rpm, burst, wsig, rmax = WEAPON[s.weapon]
             foes = dfn if is_att(s) else att
             if not is_att(s) and s.stress < 20:            # 방어 측 사격 통제: 먼저 맞기 전까지 소총 300m·기관총 400m
-                rmax = min(rmax, 400 if burst > 1 else 300)
+                rmax = min(rmax, FIRE_DISCIPLINE[1] if burst > 1 else FIRE_DISCIPLINE[0])
             if any(a["who"] is s and a["ammo"] > 0 and any(V["alive"] and math.hypot(V["x"] - s.x, V.get("y", 1e9) - s.y) <= a["rng"] for V in ifvs) for a in at_list):
                 continue                                   # 대전차 사수는 표적이 사거리 안이면 대전차 화기에 집중
             vis, blind = [], []
@@ -286,7 +195,7 @@ def run(rng, terrain, att_side="E", n_att=1, arm_sov="6B2", skill_w=45, skill_e=
                     continue
                 if d <= ident_range(s, f):
                     vis.append((d, f))
-                elif t - f.fired_t < 8:          # 총구 화염 쪽으로 응사(식별 없음)
+                elif t - f.fired_t < BLIND_FIRE_WINDOW:   # 총구 화염 쪽으로 응사(식별 없음)
                     blind.append((d, f))
             unseen = False
             if not vis:
@@ -302,8 +211,8 @@ def run(rng, terrain, att_side="E", n_att=1, arm_sov="6B2", skill_w=45, skill_e=
             supp = s.stage() == 3
             s.cool = 60.0 / rpm * burst * (2.0 if supp else 1.0) * rng.uniform(.8, 1.2)
             s.fired_t = t
-            long_mg = s.weapon in ("PKM", "M249", "RPK-74") and d > 400
-            wm = wsig * (1 + (d - 400) / 400) if long_mg else wsig
+            long_mg = s.weapon in ("PKM", "M249", "RPK-74") and d > MG_SWEEP_FROM
+            wm = wsig * (1 + (d - MG_SWEEP_FROM) / MG_SWEEP_FROM) if long_mg else wsig
             ae = aim_err(s.skill) * 0.7 * (2.0 if supp else (1.15 if s.stage() == 2 else 1.0)) * (2.0 if unseen else 1.0)
             h_full = SIL_H[posture(tg)] * exposure(tg) * (0.5 if tg.stage() == 3 else 1.0)
             for b in range(burst):
@@ -373,7 +282,8 @@ def run(rng, terrain, att_side="E", n_att=1, arm_sov="6B2", skill_w=45, skill_e=
             V["fired_t"] = t
             V["tgt"] = tg
             # 기관포 고폭(VEHICLE_WEAPONS_VS_INFANTRY §1): BMP-2 30mm 3UOF8 R50 3~5m·스트레스 기본 1.9·파편 15, M2A2 25mm 2~3m·1.5·12
-            R50, ST0, FD = (rng.uniform(3, 5), 1.9, 15) if att_side == "E" else (rng.uniform(2, 3), 1.5, 12)   # R50 사용자 확정(2026-12-12)
+            he = IFV_HE[att_side]
+            R50, ST0, FD = rng.uniform(*he["r50"]), he["stress"], he["frag"]
             for b in range(3):
                 sig = d / 1000 * math.hypot(0.5, 1.0 * (1 if seen else 2))
                 bx, by = tg.x + rng.gauss(0, sig), tg.y + rng.gauss(0, sig)
@@ -408,12 +318,12 @@ def run(rng, terrain, att_side="E", n_att=1, arm_sov="6B2", skill_w=45, skill_e=
             # 조준 진행: LOS가 있으면 자세와 상관없이 진행. 숙련 배율(45 기준 1.0), 제압(동요)이면 절반 속도
             a["prog"] = min(1.0, a["prog"] + DT / a["aim"] * (0.5 if w.stage() == 3 else 1.0))
             urgent = w.stage() >= 2 or (V.get("tgt") is w and V["fired_t"] > t - 4)   # 급박: 불안 이상이거나 그 IFV가 나를 쏘는 중
-            if a["prog"] < 1.0 and not (urgent and a["prog"] >= 0.4):
+            if a["prog"] < 1.0 and not (urgent and a["prog"] >= AT_URGENT_PROG):
                 continue
             if w.stage() == 3 and rng.random() < 0.5:     # 제압(동요): 쏠 기회 절반
                 a["next"] = t + 2.0
                 continue
-            aim_mul = 1 + 2 * (1 - a["prog"]) ** 2         # 조준 미완: 0% ×3, 50% ×1.5, 완료 ×1
+            aim_mul = aim_penalty(a["prog"])
             a["prog"] = 0.0
             a["ammo"] -= 1
             a["next"] = t + max(a["reload"], 1.0)
@@ -434,7 +344,7 @@ def run(rng, terrain, att_side="E", n_att=1, arm_sov="6B2", skill_w=45, skill_e=
                 log.setdefault("smoke_used", 0); log["smoke_used"] += 1
             if rng.random() < p:
                 log.setdefault("at_hits", 0); log["at_hits"] += 1
-                V["hp"] -= a["hp"] * 1.30
+                V["hp"] -= a["hp"] * LIGHT_ARMOR_MUL
                 if V["hp"] <= 0:
                     V["alive"] = False
                     log["ifv_lost"] += 1
