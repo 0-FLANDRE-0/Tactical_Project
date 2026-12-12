@@ -11,6 +11,7 @@
 ## 시뮬 스크립트
 
 - 공용 수치: `scripts/infantry_params.py` — 문서가 정본, 수치를 바꾸면 여기도 같이 바꾼다.
+- `scripts/sim_platoon_combined.py`(소대 대 소대, 보병 + 차량 — 시험 기록 §15)
 - `scripts/sim_infantry_wound.py`(부상), `scripts/sim_infantry_suppress.py`(제압), `scripts/sim_squad_fight.py`(분대 교전: 기본 / `at` / `at pos` / `at coop` / `at presmoke`).
 
 ## 다음 할 일

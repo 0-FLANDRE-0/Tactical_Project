@@ -340,3 +340,38 @@ AMBUSH_PREP = 120.0         # 준비 시간(초): 그 자리에서 이만큼 은
 TANK_FAMILY = {"E": "소련 자동장전", "W": "에이브럼스"}
 MOD_OUT = 85                # 모듈 점수 85 이상 = 기능 상실
 MOD_BAD = 60                # 60 이상 = 심각
+
+
+# =====================================================================
+# 소대 단위 (2026-12-12) — 차량 제원(정본 값), 대대 대전차 화기
+# =====================================================================
+# 장갑: 구역 → (KE, CE). 정본: BMP_1_1P_2 §1, BRADLEY §2-D, tanks/1989 SOVIET·US, UPPER_ARMOR
+VEH = {
+    "BMP-2": dict(kind="ifv", hp=500, w=3.15, h=2.45, L=6.72, zt="short", sensor="광학",
+                  arm=dict(hf=(45, 45), hs=((1.0, (20, 20)),), hr=(25, 25), tf=(30, 30), ts=(20, 20), tr=(10, 10), top=(5, 5)),
+                  ap=dict(name="3UBR6", ke10=65, ke2k=30, hp=85, kind="AC"), he="30mm UOF8",
+                  atgm=dict(name="콩쿠르스", ce=600, hp=598, rng=4000, minr=75, v=210, p=.85, ammo=4, ready=1, reload=25.0)),
+    "M2A2": dict(kind="ifv", hp=650, w=3.6, h=2.97, L=6.55, zt="short", sensor="열상",
+                 arm=dict(hf=(80, 85), hs=((1.0, (60, 65)),), hr=(50, 55), tf=(80, 85), ts=(55, 60), tr=(40, 40), top=(20, 20)),
+                 ap=dict(name="M791", ke10=80, ke2k=55, hp=87, kind="AC"), he="25mm",
+                 atgm=dict(name="TOW 2", ce=880, hp=588, rng=3750, minr=65, v=195, p=.90, ammo=7, ready=2, reload=40.0)),
+    "T-80B": dict(kind="tank", hp=1200, w=3.6, h=2.2, L=6.98, zt="short", sensor="광학", fam="소련 자동장전",
+                  arm=dict(hf=(420, 540), hs=((1.0, (75, 185)),), hr=(40, 40), tf=(425, 575), ts=(160, 215), tr=(70, 70), top=(45, 45)),
+                  ap=dict(name="3BM42", ke10=455, ke2k=400, hp=370, kind="KE"), heat=dict(name="3BK29", ce=650, hp=435),
+                  he="125mm HE", he_n=15, reload=7.1),
+    "M1A1": dict(kind="tank", hp=1200, w=3.66, h=2.44, L=7.92, zt="long", sensor="열상", fam="에이브럼스",
+                 arm=dict(hf=(360, 740), hs=((0.47, (90, 270)), (0.53, (35, 115))), hr=(40, 40), tf=(430, 820), ts=(185, 340), tr=(55, 55), top=(40, 40)),
+                 ap=dict(name="M829", ke10=455, ke2k=430, hp=368, kind="KE"), heat=dict(name="M830", ce=480, hp=435),
+                 he="HEP", he_n=12, reload=6.0),
+}
+KE_ANGLE = [(0, 1.0), (30, .85), (60, .58), (80, .25), (90, .25)]          # 표의 0/30/60° KE 비율(M829 등) 평균
+AP_CURVE = {"KE": [(0, .65), (.07, 1.05), (.14, 1.08), (.71, .65), (.86, .35), (.93, .20), (1, .20)],   # 120mm APFSDS 공통
+            "AC": [(0, .70), (.08, 1.0), (.45, 1.0), (.60, .60), (.75, .35), (.90, .20), (1, .20)]}     # 기관포 AP (AUTOCANNON_DAMAGE §1-A)
+LIGHT_HEAT_MUL = 1.30      # 폭발형 탄약 경장갑(IFV) 배율
+
+# 보병 휴대·대대 대전차 화기 (AT_WEAPONS §1-B, 2026-12-12 사용자 확정)
+AT_EXTRA = {
+    "메티스": dict(kind="메티스", ammo=4, rng=1000, minr=40, hp=395, pen=460, guided=True, reload=10.0, vel=190.0, aim=4.0),
+    "SPG-9": dict(kind="SPG-9", ammo=6, rng=800, minr=0, hp=355, pen=335, guided=False, reload=6.0, vel=435.0, aim=6.0),
+}
+HULL_DOWN_EXP = 0.45       # 차체 은폐(방어 측 IFV 진지): 포탑만 노출
