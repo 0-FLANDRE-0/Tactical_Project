@@ -142,6 +142,72 @@ LIGHT_ARMOR_MUL = 1.30                        # 폭발형 탄약 경장갑 피�
 
 # IFV 기관포 고폭 (VWI §1) — R50 범위(사용자 확정), 스트레스 기본·파편 피해(시험값)
 IFV_HE = {"E": dict(name="BMP-2 30mm 3UOF8", r50=(3.0, 5.0), stress=1.9, frag=15),
-          "W": dict(name="M2A2 25mm M792", r50=(2.0, 3.0), stress=1.5, frag=12)}
+          "W": dict(name="M2A2 25mm M792", r50=(2.0, 3.0), stress=1.5, frag=12)}   # 옛 방식(파편 1회) — 비교용
+
+# ---------- 파편 수 기반 다중 피격 (VWI §1-B, 2026-12-12 확정) ----------
+# 탄 이름: (R50 범위 m, 파편 수 범위, 조각 1개 피해, 스트레스 기본)
+FRAG = {
+    "20mm":      ((1.5, 2.0), (10, 25), 8, 0.6),
+    "25mm":      ((2.0, 3.0), (20, 50), 8, 0.9),
+    "30mm UOR6": ((2.0, 3.0), (20, 50), 8, 0.9),
+    "30mm UOF8": ((3.0, 5.0), (50, 140), 8, 1.4),
+    "73mm":      ((8.0, 10.0), (350, 550), 12, 3.2),
+    "HEAT":      ((5.0, 8.0), (140, 350), 12, 2.5),
+    "HEP":       ((8.0, 12.0), (350, 800), 12, 3.8),
+    "125mm HE":  ((15.0, 18.0), (1200, 1800), 12, 5.9),
+    "155mm":     ((25.0, 25.0), (2800, 4000), 12, 9.0),   # 포병 §1-B R50 25m, 파편 수는 R50에서 역산
+}
+IFV_GUN = {"E": "30mm UOF8", "W": "25mm"}
+STAND_AREA_H = 1.75          # λ 기준: 선 자세 0.45 × 1.75m (VWI §1-B)
+FRAG_STRESS_IDLE = 2.0       # 조용하던 병사가 갑자기 맞는 폭발 → 2배 (DESIGN §12-A 기습 배율과 같음)
+
+
+def frag_burst(rng, bx, by, shell, targets, height_of, on_hit, on_stress=None):
+    """폭발 1회: 파편 수 N을 고르고, 범위 안 병사마다 포아송으로 맞는 조각 수를 정한다. 합은 N을 넘지 않는다.
+    height_of(f) = 그 병사의 보이는 높이(m, 노출 반영). on_hit(f, 조각피해), on_stress(f, 거리배율, 스트레스 기본)."""
+    (r_lo, r_hi), (n_lo, n_hi), fdmg, st0 = FRAG[shell]
+    R50 = rng.uniform(r_lo, r_hi)
+    N = rng.randint(n_lo, n_hi)
+    n_mid = (n_lo + n_hi) / 2
+    hits = []
+    for f in targets:
+        r = math.hypot(f.x - bx, f.y - by)
+        if r >= 3 * R50:
+            continue
+        if on_stress:
+            on_stress(f, 1.0 if r <= R50 else (3 * R50 - r) / (2 * R50), st0)
+        re = max(r, 0.5)
+        lam = 0.69 * (N / n_mid) * (R50 / re) ** 2 * (height_of(f) / STAND_AREA_H) * (1 - (r / (3 * R50)) ** 2)
+        k = poisson(rng, lam)
+        if k:
+            hits.append([f, k])
+    tot = sum(k for _, k in hits)
+    if tot > N:                                  # 상한: 모든 피격 조각의 합 ≤ N
+        sc = N / tot
+        for h in hits:
+            h[1] = int(h[1] * sc + rng.random())
+    for f, k in hits:
+        for _ in range(k):
+            on_hit(f, fdmg)
+    return sum(k for _, k in hits)
+
+
+def poisson(rng, lam):
+    if lam <= 0:
+        return 0
+    if lam > 30:
+        return max(0, int(round(rng.gauss(lam, math.sqrt(lam)))))
+    L, k, p = math.exp(-lam), 0, 1.0
+    while True:
+        p *= rng.random()
+        if p <= L:
+            return k
+        k += 1
+
+# 정찰 사격 (DESIGN §13-E, 2026-12-12 사용자 방향) — 시험값
+# 의심 지점 = 매복이 있을 만한 선(숲 가장자리·건물 줄). 깊이(앞뒤) 추정 오차 σ와, 좌우로 훑는 폭(실제 방어 정면 ± 여유)
+SUSPECT_ERR_Y = {"개활지": 25.0, "숲": 6.0, "시가지": 6.0}   # 개활지는 기댈 지형이 없어 크게 빗나감
+SUSPECT_PAD_X = 25.0
+AREA_FIRE_RATE = 0.5                                         # 보병 지역 사격 발사 속도 배율(조준 사격의 절반)
 IFV_HP = {"E": 500, "W": 650}
 IFV_FRONT = {"E": (3.15, 2.45), "W": (3.6, 2.97)}

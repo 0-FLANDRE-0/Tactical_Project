@@ -96,7 +96,7 @@ def p_rect(w, h, s):
     return math.erf(w / 2 / (s * math.sqrt(2))) * math.erf(h / 2 / (s * math.sqrt(2)))
 
 
-def run(rng, terrain, att_side="E", n_att=1, arm_sov="6B2", skill_w=45, skill_e=45, force=False, ifv=0, at=False, ifv_pos="back", armor_buff=False, at_prio=False, ifv_smoke=False, pre_smoke=False, smoke_kind="ir"):
+def run(rng, terrain, att_side="E", n_att=1, arm_sov="6B2", skill_w=45, skill_e=45, force=False, ifv=0, at=False, ifv_pos="back", armor_buff=False, at_prio=False, ifv_smoke=False, pre_smoke=False, smoke_kind="ir", frag="old", recon=False):
     random.seed(rng.random())
     T = TERRAIN[terrain]
     att, dfn = make_squads(rng, att_side, terrain, n_att, arm_sov, skill_w, skill_e)
@@ -127,6 +127,13 @@ def run(rng, terrain, att_side="E", n_att=1, arm_sov="6B2", skill_w=45, skill_e=
 
     def is_att(s):
         return id(s) in att_set
+
+    # 정찰 사격용 의심 지점: 방어선 깊이를 한 번 잘못 짐작(편향) + 좌우로 훑음
+    xs = [f.x for f in dfn]
+    sus_x = (min(xs) - SUSPECT_PAD_X, max(xs) + SUSPECT_PAD_X)
+    sus_y = rng.gauss(0, SUSPECT_ERR_Y[terrain]) if recon else 0.0   # recon 아닐 때는 난수를 쓰지 않음(기존 결과 유지)
+    log["recon_rds"] = 0
+    log["frag_hits"] = 0
 
     def posture(s):
         if is_att(s):
@@ -198,6 +205,34 @@ def run(rng, terrain, att_side="E", n_att=1, arm_sov="6B2", skill_w=45, skill_e=
                 elif t - f.fired_t < BLIND_FIRE_WINDOW:   # 총구 화염 쪽으로 응사(식별 없음)
                     blind.append((d, f))
             unseen = False
+            if not vis and not blind and recon and is_att(s):
+                # 지역 사격: 최근 6초 안 IFV 착탄 지점(예광·폭연을 보고) 없으면 의심 선을 훑음
+                imp = [V["impact"] for V in ifvs if V.get("impact") and t - V["impact"][2] < 6]
+                px, py = (imp[-1][0], imp[-1][1]) if imp else (rng.uniform(*sus_x), sus_y)
+                d = math.hypot(px - s.x, py - s.y)
+                if d > rmax or (not imp and not any(V["alive"] for V in ifvs)):
+                    continue
+                s.cool = 60.0 / rpm * burst / AREA_FIRE_RATE * (2.0 if s.stage() == 3 else 1.0) * rng.uniform(.8, 1.2)
+                s.fired_t = t
+                ae = aim_err(s.skill) * 0.7 * 2.0 * (2.0 if s.stage() == 3 else 1.0)
+                rf = range_factor(d)
+                for b in range(burst):
+                    sig = d / 1000 * math.hypot(wsig + 0.2 * b, ae)
+                    ix, dy = px + rng.gauss(0, sig) + rng.gauss(0, 3.0), rng.gauss(0, sig)   # 지점 자체가 대충(±3m)
+                    log["shots"] += 1
+                    for f in foes:
+                        if not f.alive or abs(f.y - py) > 10:
+                            continue
+                        lat = abs(f.x - ix)
+                        hf = SIL_H[posture(f)] * exposure(f)
+                        if lat <= .225 and abs(dy) <= hf / 2:
+                            log["hits"] += 1
+                            wound(f, ammo, d, rng, t, foes, posture(f))
+                            continue
+                        add = near_add(math.hypot(lat, max(0.0, abs(dy) - SIL_H[posture(f)] / 2))) * rf
+                        if add:
+                            f.add_stress(add * (2 if t - f.quiet_since < 3 else 1), t)
+                continue
             if not vis:
                 if not blind:
                     continue
@@ -273,20 +308,38 @@ def run(rng, terrain, att_side="E", n_att=1, arm_sov="6B2", skill_w=45, skill_e=
                 r_id = 3000 * size * T["conc_def"] * (2.0 if t - f.fired_t < 5 else 1.0)   # 차량 광학·열상
                 if d <= r_id or t - f.fired_t < 8:
                     cand.append((d, f, d <= r_id))
-            if not cand:
+            if not cand and not recon:
                 log[key] = t + 1.0
                 continue
-            at_men = [c for c in cand if any(a["who"] is c[1] and t - a.get("shot_t", -99) < 15 for a in at_list)]
-            d, tg, seen = min(at_men or cand, key=lambda z: z[0])   # 대전차 사수를 먼저 노림
+            if cand:
+                at_men = [c for c in cand if any(a["who"] is c[1] and t - a.get("shot_t", -99) < 15 for a in at_list)]
+                d, tg, seen = min(at_men or cand, key=lambda z: z[0])   # 대전차 사수를 먼저 노림
+                ax, ay = tg.x, tg.y
+            else:                                          # 정찰 사격: 매복 의심 선을 훑음
+                tg, seen = None, False
+                ax, ay = rng.uniform(*sus_x), sus_y
+                d = math.hypot(ax - 15, ay - vy)
+                log["recon_rds"] += 3
             log[key] = t + 4.0 * rng.uniform(.8, 1.2)      # 3발 점사, 4초마다
             V["fired_t"] = t
             V["tgt"] = tg
             # 기관포 고폭(VEHICLE_WEAPONS_VS_INFANTRY §1): BMP-2 30mm 3UOF8 R50 3~5m·스트레스 기본 1.9·파편 15, M2A2 25mm 2~3m·1.5·12
             he = IFV_HE[att_side]
             R50, ST0, FD = rng.uniform(*he["r50"]), he["stress"], he["frag"]
+            expo = 1.5 if T["exp_def"] >= 1.0 else 1.0                 # 엎드림 1.5, 엄폐(숲·시가지) 1.0
             for b in range(3):
                 sig = d / 1000 * math.hypot(0.5, 1.0 * (1 if seen else 2))
-                bx, by = tg.x + rng.gauss(0, sig), tg.y + rng.gauss(0, sig)
+                bx, by = ax + rng.gauss(0, sig), ay + rng.gauss(0, sig)
+                V["impact"] = (bx, by, t)
+                if frag == "count":                        # 파편 수 기반 다중 피격 (VWI §1-B)
+                    def _st(f, df, st0):
+                        f.add_stress(st0 * df * expo * (2 if t - f.quiet_since < 3 else 1), t)
+                    def _hit(f, fd):
+                        log["frag_hits"] += 1
+                        frag_wound(f, rng, t, dfn, fd, pen_serious=False)
+                    frag_burst(rng, bx, by, IFV_GUN[att_side], [f for f in dfn if f.alive],
+                               lambda f: SIL_H["prone"] * T["exp_def"], _hit, _st)
+                    continue
                 for f in dfn:
                     if not f.alive:
                         continue
@@ -451,7 +504,7 @@ def wound(tg, ammo, d, rng, t, side_of_tg, post):
                 m.add_stress(add + (10 if tg.leader and tg.state in ("serious", "dead") else 0), t)
 
 
-def frag_wound(tg, rng, t, side, base=25):
+def frag_wound(tg, rng, t, side, base=25, pen_serious=True):
     zt = POSTURE_ZONES["prone"]
     z = rng.choices(list(zt), weights=list(zt.values()))[0]
     cov, R, hc, hR, ric = ARMOR[tg.armor]
@@ -465,7 +518,7 @@ def frag_wound(tg, rng, t, side, base=25):
     prev = tg.state
     if tg.dmg >= 100:
         tg.state = "dead"
-    elif tg.dmg >= 60 or (z == "몸통" and not blocked):
+    elif tg.dmg >= 60 or (pen_serious and z == "몸통" and not blocked):
         tg.state = "serious"; tg.bleed = True
     elif dmg >= 6 and tg.state == "ok":
         tg.state = "light"
@@ -483,9 +536,11 @@ def summary(label, N, **kw):
     dead_a = dead_d = 0.0
     hits = shots = 0
     lost = 0
+    rec = fh = 0
     for _ in range(N):
         r, t, att, dfn, log = run(rng, **kw)
         lost += log.get("ifv_lost", 0)
+        rec += log.get("recon_rds", 0); fh += log.get("frag_hits", 0)
         res[r] = res.get(r, 0) + 1
         cas_a += sum(not s.effective for s in att)
         cas_d += sum(not s.effective for s in dfn)
@@ -495,11 +550,26 @@ def summary(label, N, **kw):
         hits += log["hits"]; shots += log["shots"]
     succ = res.get("공격 성공", 0) / N * 100
     ifv_txt = f" | {lost/N:.2f}" if kw.get("ifv") else " | —"
-    print(f"| {label} | {succ:.0f}% | {cas_a/N:.1f} ({dead_a/N:.1f}) | {cas_d/N:.1f} ({dead_d/N:.1f}) | {tt/N:.0f}s | {hits/max(1,shots)*100:.1f}%{ifv_txt} |")
+    extra = f" {rec/N:.0f} | {fh/N:.1f} |" if kw.get("frag") == "count" or kw.get("recon") else ""
+    print(f"| {label} | {succ:.0f}% | {cas_a/N:.1f} ({dead_a/N:.1f}) | {cas_d/N:.1f} ({dead_d/N:.1f}) | {tt/N:.0f}s | {hits/max(1,shots)*100:.1f}%{ifv_txt} |{extra}")
 
 
 if __name__ == "__main__":
     N = int(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1].isdigit() else 100
+    if "recon" in sys.argv:
+        print("| 조건 | 공격 성공 | 공격 측 전투 불능 (사망) | 방어 측 전투 불능 (사망) | 평균 시간 | 소화기 명중률 | IFV 손실 | 정찰 사격 탄 수 | 파편 명중 조각 |")
+        print("|---|---:|---:|---:|---:|---:|---:|---:|---:|")
+        for terr in ("개활지", "숲", "시가지"):
+            for side, lab in (("E", "소련 + BMP-2"), ("W", "서방 + M2A2")):
+                base = dict(terrain=terr, att_side=side, ifv=1, at=True, ifv_pos="with", armor_buff=True)
+                summary(f"{terr} · {lab} 같이 1:1 — 옛 파편(§17 기준)", N, **base)
+                summary(f"{terr} · {lab} 같이 1:1 — 파편 수", N, **base, frag="count")
+                summary(f"{terr} · {lab} 같이 1:1 — 파편 수 + 정찰 사격", N, **base, frag="count", recon=True)
+                if terr != "개활지":
+                    summary(f"{terr} · {lab} 같이 1:1 — 파편 수 + 정찰 사격 + 사전 연막", N, **base, frag="count", recon=True, ifv_smoke=True, pre_smoke=True)
+                summary(f"{terr} · {lab} 같이 2:1 2대 — 파편 수", N, **dict(base, n_att=2, ifv=2), frag="count")
+                summary(f"{terr} · {lab} 같이 2:1 2대 — 파편 수 + 정찰 사격", N, **dict(base, n_att=2, ifv=2), frag="count", recon=True)
+        sys.exit()
     if "at" in sys.argv:
         print("| 조건 | 공격 성공 | 공격 측 전투 불능 (사망) | 방어 측 전투 불능 (사망) | 평균 시간 | 소화기 명중률 | IFV 손실 |")
         print("|---|---:|---:|---:|---:|---:|---:|")
