@@ -96,7 +96,7 @@ def p_rect(w, h, s):
     return math.erf(w / 2 / (s * math.sqrt(2))) * math.erf(h / 2 / (s * math.sqrt(2)))
 
 
-def run(rng, terrain, att_side="E", n_att=1, arm_sov="6B2", skill_w=45, skill_e=45, force=False, ifv=0, at=False, ifv_pos="back", armor_buff=False, at_prio=False, ifv_smoke=False, pre_smoke=False, smoke_kind="ir", frag="old", recon=False, tfix=False, spall=False):
+def run(rng, terrain, att_side="E", n_att=1, arm_sov="6B2", skill_w=45, skill_e=45, force=False, ifv=0, at=False, ifv_pos="back", armor_buff=False, at_prio=False, ifv_smoke=False, pre_smoke=False, smoke_kind="ir", frag="old", recon=False, tfix=False, spall=False, at_real=False):
     random.seed(rng.random())
     T = TERRAIN[terrain]
     att, dfn = make_squads(rng, att_side, terrain, n_att, arm_sov, skill_w, skill_e)
@@ -380,9 +380,16 @@ def run(rng, terrain, att_side="E", n_att=1, arm_sov="6B2", skill_w=45, skill_e=
             urgent = w.stage() >= 2 or (V.get("tgt") is w and V["fired_t"] > t - 4)   # 급박: 불안 이상이거나 그 IFV가 나를 쏘는 중
             if a["prog"] < 1.0 and not (urgent and a["prog"] >= AT_URGENT_PROG):
                 continue
-            if w.stage() == 3 and rng.random() < 0.5:     # 제압(동요): 쏠 기회 절반
+            if at_real:                                    # 망설임: 스트레스 단계별로 쏘려는 순간 못 쏨 (AT_WEAPONS §2-B)
+                if rng.random() < AT_BALK[w.stage()]:
+                    a["next"] = t + rng.uniform(*AT_BALK_DELAY)
+                    a["prog"] *= 0.5
+                    log.setdefault("at_balk", 0); log["at_balk"] += 1
+                    continue
+            elif w.stage() == 3 and rng.random() < 0.5:   # 제압(동요): 쏠 기회 절반
                 a["next"] = t + 2.0
                 continue
+            under = at_real and t - w.last_ev < AT_UNDER_FIRE_WIN
             aim_mul = aim_penalty(a["prog"])
             a["prog"] = 0.0
             a["ammo"] -= 1
@@ -391,9 +398,12 @@ def run(rng, terrain, att_side="E", n_att=1, arm_sov="6B2", skill_w=45, skill_e=
             w.fired_t = t
             if a["guided"]:
                 p = 0.75 * (1 - 0.3 * (w.stage() >= 2)) * (0.5 if w.stage() == 3 else 1.0) / (1 + 0.25 * (aim_mul - 1))   # 드래곤: 유도라 조준 미완 영향 작음
+                if at_real:
+                    p *= AT_COMBAT_GUIDED * (AT_UNDER_FIRE_GUIDED if under else 1.0)
             else:
                 frac = d / a["rng"]
-                sig = 1.35 * frac * 1.0 * (1 + frac * frac) / 2 * (2.0 if w.stage() == 3 else 1.15 if w.stage() == 2 else 1.0) * aim_mul
+                sig = 1.35 * frac * 1.0 * (1 + frac * frac) / 2 * (2.0 if w.stage() == 3 else 1.15 if w.stage() == 2 else 1.0) * aim_mul \
+                    * ((AT_COMBAT_SIG * (AT_UNDER_FIRE_SIG if under else 1.0)) if at_real else 1.0)
                 lead = 3.0 * d / a["vel"] * 0.25                     # IFV는 엄호 중 천천히 움직임(초속 3m)
                 p = p_rect(IFV_W, IFV_H, math.hypot(sig, lead)) * (math.erf(IFV_H / 2 / (sig * math.sqrt(2))) / max(1e-9, math.erf(IFV_H / 2 / (math.hypot(sig, lead) * math.sqrt(2)))))
                 p = min(1.0, p)
@@ -544,9 +554,11 @@ def summary(label, N, **kw):
     hits = shots = 0
     lost = 0
     rec = fh = 0
+    ats = ath = atb = 0
     for _ in range(N):
         r, t, att, dfn, log = run(rng, **kw)
         lost += log.get("ifv_lost", 0)
+        ats += log.get("at_shots", 0); ath += log.get("at_hits", 0); atb += log.get("at_balk", 0)
         rec += log.get("recon_rds", 0); fh += log.get("frag_hits", 0)
         res[r] = res.get(r, 0) + 1
         cas_a += sum(not s.effective for s in att)
@@ -558,11 +570,24 @@ def summary(label, N, **kw):
     succ = res.get("공격 성공", 0) / N * 100
     ifv_txt = f" | {lost/N:.2f}" if kw.get("ifv") else " | —"
     extra = f" {rec/N:.0f} | {fh/N:.1f} |" if kw.get("frag") == "count" or kw.get("recon") else ""
+    if kw.get("at"):
+        extra += f" {ats/N:.2f} | {ath/max(1,ats)*100:.0f}% | {atb/N:.2f} |"
     print(f"| {label} | {succ:.0f}% | {cas_a/N:.1f} ({dead_a/N:.1f}) | {cas_d/N:.1f} ({dead_d/N:.1f}) | {tt/N:.0f}s | {hits/max(1,shots)*100:.1f}%{ifv_txt} |{extra}")
 
 
 if __name__ == "__main__":
     N = int(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1].isdigit() else 100
+    if "atreal" in sys.argv:
+        print("| 조건 | 공격 성공 | 공격 측 전투 불능 (사망) | 방어 측 전투 불능 (사망) | 평균 시간 | 소화기 명중률 | IFV 손실 | 정찰 사격 탄 수 | 파편 명중 조각 | 대전차 발사/판 | 대전차 명중률 | 망설임/판 |")
+        print("|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|")
+        for terr in ("개활지", "숲", "시가지"):
+            for side, lab in (("E", "소련 + BMP-2"), ("W", "서방 + M2A2")):
+                base = dict(terrain=terr, att_side=side, ifv=1, at=True, ifv_pos="with", armor_buff=True, frag="count", tfix=True, spall=True)
+                summary(f"{terr} · {lab} 같이 1:1 — §8 기준", N, **base)
+                summary(f"{terr} · {lab} 같이 1:1 — 실전 요인", N, **base, at_real=True)
+                summary(f"{terr} · {lab} 같이 1:1 — 실전 요인 + 정찰 사격", N, **base, at_real=True, recon=True)
+                summary(f"{terr} · {lab} 같이 2:1 2대 — 실전 요인", N, **dict(base, n_att=2, ifv=2), at_real=True)
+        sys.exit()
     if "recon" in sys.argv:
         print("| 조건 | 공격 성공 | 공격 측 전투 불능 (사망) | 방어 측 전투 불능 (사망) | 평균 시간 | 소화기 명중률 | IFV 손실 | 정찰 사격 탄 수 | 파편 명중 조각 |")
         print("|---|---:|---:|---:|---:|---:|---:|---:|---:|")
