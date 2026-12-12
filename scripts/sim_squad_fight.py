@@ -205,15 +205,16 @@ def run(rng, terrain, att_side="E", n_att=1, arm_sov="6B2", skill_w=45, skill_e=
     at_list = []
     if at:
         if att_side == "E":      # 서방 방어
-            at_list = [dict(kind="드래곤 II", who=dfn[3], ammo=3, rng=1000, hp=445, guided=True, reload=20.0, vel=100.0),
-                       dict(kind="AT4", who=dfn[1], ammo=1, rng=300, hp=375, guided=False, reload=0.0, vel=285.0),
-                       dict(kind="AT4", who=dfn[5], ammo=1, rng=300, hp=375, guided=False, reload=0.0, vel=285.0)]
+            at_list = [dict(kind="드래곤 II", who=dfn[2], ammo=3, rng=1000, hp=445, guided=True, reload=20.0, vel=100.0, aim=4.0),
+                       dict(kind="AT4", who=dfn[1], ammo=1, rng=300, hp=375, guided=False, reload=0.0, vel=285.0, aim=4.0),
+                       dict(kind="AT4", who=dfn[5], ammo=1, rng=300, hp=375, guided=False, reload=0.0, vel=285.0, aim=4.0)]
         else:                    # 소련 방어
-            at_list = [dict(kind="RPG-7 PG-7VL", who=dfn[1], ammo=5, rng=300, hp=390, guided=False, reload=8.0, vel=200.0),
-                       dict(kind="RPG-22", who=dfn[3], ammo=1, rng=250, hp=355, guided=False, reload=0.0, vel=133.0),
-                       dict(kind="RPG-22", who=dfn[6], ammo=1, rng=250, hp=355, guided=False, reload=0.0, vel=133.0)]
+            at_list = [dict(kind="RPG-7 PG-7VL", who=dfn[1], ammo=5, rng=300, hp=390, guided=False, reload=8.0, vel=200.0, aim=5.0),
+                       dict(kind="RPG-22", who=dfn[3], ammo=1, rng=250, hp=355, guided=False, reload=0.0, vel=133.0, aim=4.0),
+                       dict(kind="RPG-22", who=dfn[6], ammo=1, rng=250, hp=355, guided=False, reload=0.0, vel=133.0, aim=4.0)]
         for a in at_list:
             a["next"] = 0.0
+            a["prog"] = 0.0
 
     def is_att(s):
         return id(s) in att_set
@@ -272,6 +273,10 @@ def run(rng, terrain, att_side="E", n_att=1, arm_sov="6B2", skill_w=45, skill_e=
                 continue
             ammo, rpm, burst, wsig, rmax = WEAPON[s.weapon]
             foes = dfn if is_att(s) else att
+            if not is_att(s) and s.stress < 20:            # 방어 측 사격 통제: 먼저 맞기 전까지 소총 300m·기관총 400m
+                rmax = min(rmax, 400 if burst > 1 else 300)
+            if any(a["who"] is s and a["ammo"] > 0 and any(V["alive"] and math.hypot(V["x"] - s.x, V.get("y", 1e9) - s.y) <= a["rng"] for V in ifvs) for a in at_list):
+                continue                                   # 대전차 사수는 표적이 사거리 안이면 대전차 화기에 집중
             vis, blind = [], []
             for f in foes:
                 if not f.alive or f.state == "dead":
@@ -366,6 +371,9 @@ def run(rng, terrain, att_side="E", n_att=1, arm_sov="6B2", skill_w=45, skill_e=
             d, tg, seen = min(at_men or cand, key=lambda z: z[0])   # 대전차 사수를 먼저 노림
             log[key] = t + 4.0 * rng.uniform(.8, 1.2)      # 3발 점사, 4초마다
             V["fired_t"] = t
+            V["tgt"] = tg
+            # 기관포 고폭(VEHICLE_WEAPONS_VS_INFANTRY §1): BMP-2 30mm R50 5.3m·스트레스 기본 1.9·파편 15, M2A2 25mm 4.1m·1.5·12
+            R50, ST0, FD = (5.3, 1.9, 15) if att_side == "E" else (4.1, 1.5, 12)
             for b in range(3):
                 sig = d / 1000 * math.hypot(0.5, 1.0 * (1 if seen else 2))
                 bx, by = tg.x + rng.gauss(0, sig), tg.y + rng.gauss(0, sig)
@@ -373,37 +381,49 @@ def run(rng, terrain, att_side="E", n_att=1, arm_sov="6B2", skill_w=45, skill_e=
                     if not f.alive:
                         continue
                     r = math.hypot(f.x - bx, f.y - by)
-                    if r > 9:
+                    if r >= 3 * R50:
                         continue
-                    f.add_stress((8 if r <= 3 else 4) * (2 if t - f.quiet_since < 3 else 1), t)
-                    p = 2 ** (-(r / 3.0) ** 2) * T["exp_def"]
-                    if rng.random() < p:                  # 파편 1회(30mm, R50 3m 시험값)
-                        frag_wound(f, rng, t, dfn)
+                    dist_f = 1.0 if r <= R50 else (3 * R50 - r) / (2 * R50)
+                    expo = 1.5 if T["exp_def"] >= 1.0 else 1.0          # 엎드림 1.5, 엄폐(숲·시가지) 1.0
+                    f.add_stress(ST0 * dist_f * expo * (2 if t - f.quiet_since < 3 else 1), t)
+                    p = 2 ** (-(r / R50) ** 2) * T["exp_def"]
+                    if rng.random() < p:
+                        frag_wound(f, rng, t, dfn, FD)
 
-        # ---- 방어 측 대전차 사격 ----
+        # ---- 방어 측 대전차 사격 (AT_WEAPONS §2-A 조준 시간) ----
         for a in at_list:
             w = a["who"]
             if a["ammo"] <= 0 or t < a["next"] or not w.effective or w.aiding or w.stage() >= 4:
-                continue
-            if w.stage() == 3 and rng.random() < 0.5:     # 제압(동요): 쏠 기회 절반
-                a["next"] = t + 2.0
+                a["prog"] = max(0.0, a["prog"] - DT / 2)
                 continue
             live = [V for V in ifvs if V["alive"] and not (V["sm0"] <= t <= V["sm1"])]
             if not live:
+                a["prog"] = max(0.0, a["prog"] - DT / 2)
                 continue
             V = min(live, key=lambda V: math.hypot(V["x"] - w.x, V["y"] - w.y))
             d = math.hypot(V["x"] - w.x, V["y"] - w.y)
             if d > a["rng"] or (a["guided"] and d < 65):
+                a["prog"] = max(0.0, a["prog"] - DT / 2)
                 continue
+            # 조준 진행: LOS가 있으면 자세와 상관없이 진행. 숙련 배율(45 기준 1.0), 제압(동요)이면 절반 속도
+            a["prog"] = min(1.0, a["prog"] + DT / a["aim"] * (0.5 if w.stage() == 3 else 1.0))
+            urgent = w.stage() >= 2 or (V.get("tgt") is w and V["fired_t"] > t - 4)   # 급박: 불안 이상이거나 그 IFV가 나를 쏘는 중
+            if a["prog"] < 1.0 and not (urgent and a["prog"] >= 0.4):
+                continue
+            if w.stage() == 3 and rng.random() < 0.5:     # 제압(동요): 쏠 기회 절반
+                a["next"] = t + 2.0
+                continue
+            aim_mul = 1 + 2 * (1 - a["prog"]) ** 2         # 조준 미완: 0% ×3, 50% ×1.5, 완료 ×1
+            a["prog"] = 0.0
             a["ammo"] -= 1
             a["next"] = t + max(a["reload"], 1.0)
             a["shot_t"] = t
             w.fired_t = t
             if a["guided"]:
-                p = 0.75 * (1 - 0.3 * (w.stage() >= 2)) * (0.5 if w.stage() == 3 else 1.0)   # 드래곤: ATGM 규칙 대략
+                p = 0.75 * (1 - 0.3 * (w.stage() >= 2)) * (0.5 if w.stage() == 3 else 1.0) / (1 + 0.25 * (aim_mul - 1))   # 드래곤: 유도라 조준 미완 영향 작음
             else:
                 frac = d / a["rng"]
-                sig = 1.35 * frac * 1.0 * (1 + frac * frac) / 2 * (2.0 if w.stage() == 3 else 1.15 if w.stage() == 2 else 1.0)
+                sig = 1.35 * frac * 1.0 * (1 + frac * frac) / 2 * (2.0 if w.stage() == 3 else 1.15 if w.stage() == 2 else 1.0) * aim_mul
                 lead = 3.0 * d / a["vel"] * 0.25                     # IFV는 엄호 중 천천히 움직임(초속 3m)
                 p = p_rect(IFV_W, IFV_H, math.hypot(sig, lead)) * (math.erf(IFV_H / 2 / (sig * math.sqrt(2))) / max(1e-9, math.erf(IFV_H / 2 / (math.hypot(sig, lead) * math.sqrt(2)))))
                 p = min(1.0, p)
@@ -521,11 +541,11 @@ def wound(tg, ammo, d, rng, t, side_of_tg, post):
                 m.add_stress(add + (10 if tg.leader and tg.state in ("serious", "dead") else 0), t)
 
 
-def frag_wound(tg, rng, t, side):
+def frag_wound(tg, rng, t, side, base=25):
     zt = POSTURE_ZONES["prone"]
     z = rng.choices(list(zt), weights=list(zt.values()))[0]
     cov, R, hc, hR, ric = ARMOR[tg.armor]
-    dmg = 25 * ZONE_MUL[z]
+    dmg = base * ZONE_MUL[z]
     blocked = (z == "몸통" and rng.random() < cov and rng.random() < (.95 if R >= 10 else .6)) or \
               (z == "머리" and rng.random() < hc and rng.random() < (.6 if hR >= 1.5 else .35))
     if blocked:
