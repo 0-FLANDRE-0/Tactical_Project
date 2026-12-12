@@ -52,3 +52,4 @@
 
 - [진지·요새화·장애물](engineering/FIELD_FORTIFICATION.md) — 2026-12-12 사용자 방향(준비된 방어선 / 덜 된 곳 / 무방비, 보병 손 굴착 vs 공병·장비·보급), 초안
 - [기지·보급망 구조](logistics/BASES_SUPPLY_NETWORK.md) — 2026-12-12 사용자 확정: MOB → FOB → FARP/COP → OP·방어진지, CP, 구조물 건설 = 보급라인 형성·할당 차량 자동 보급
+- [탄약 무게·보급 단위 1989](logistics/AMMO_WEIGHTS_1989.md) — 보급 단위 1 = 10kg(사용자 확정), 탄종별 포장 포함 무게 초안
