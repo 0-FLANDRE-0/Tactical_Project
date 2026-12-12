@@ -376,12 +376,12 @@ def run(rng, terrain, att_side="E", n_att=1, arm_sov="6B2", skill_w=45, skill_e=
                 a["prog"] = max(0.0, a["prog"] - DT / 2)
                 continue
             # 조준 진행: LOS가 있으면 자세와 상관없이 진행. 숙련 배율(45 기준 1.0), 제압(동요)이면 절반 속도
-            a["prog"] = min(1.0, a["prog"] + DT / a["aim"] * (0.5 if w.stage() == 3 else 1.0))
+            a["prog"] = min(1.0, a["prog"] + DT / (a["aim"] * (at_skill_sig(w.skill) if at_real else 1.0)) * (0.5 if w.stage() == 3 else 1.0))
             urgent = w.stage() >= 2 or (V.get("tgt") is w and V["fired_t"] > t - 4)   # 급박: 불안 이상이거나 그 IFV가 나를 쏘는 중
             if a["prog"] < 1.0 and not (urgent and a["prog"] >= AT_URGENT_PROG):
                 continue
             if at_real:                                    # 망설임: 스트레스 단계별로 쏘려는 순간 못 쏨 (AT_WEAPONS §2-B)
-                if rng.random() < AT_BALK[w.stage()]:
+                if rng.random() < min(0.95, AT_BALK[w.stage()] * balk_skill(w.skill)):
                     a["next"] = t + rng.uniform(*AT_BALK_DELAY)
                     a["prog"] *= 0.5
                     log.setdefault("at_balk", 0); log["at_balk"] += 1
@@ -402,9 +402,9 @@ def run(rng, terrain, att_side="E", n_att=1, arm_sov="6B2", skill_w=45, skill_e=
                     p *= AT_COMBAT_GUIDED * (AT_UNDER_FIRE_GUIDED if under else 1.0)
             else:
                 frac = d / a["rng"]
-                sig = 1.35 * frac * 1.0 * (1 + frac * frac) / 2 * (2.0 if w.stage() == 3 else 1.15 if w.stage() == 2 else 1.0) * aim_mul \
+                sig = 1.35 * frac * (at_skill_sig(w.skill) if at_real else 1.0) * (1 + frac * frac) / 2 * (2.0 if w.stage() == 3 else 1.15 if w.stage() == 2 else 1.0) * aim_mul \
                     * ((AT_COMBAT_SIG * (AT_UNDER_FIRE_SIG if under else 1.0)) if at_real else 1.0)
-                lead = 3.0 * d / a["vel"] * 0.25                     # IFV는 엄호 중 천천히 움직임(초속 3m)
+                lead = 3.0 * d / a["vel"] * (at_skill_lead(w.skill) if at_real else 0.25)                     # IFV는 엄호 중 천천히 움직임(초속 3m)
                 p = p_rect(IFV_W, IFV_H, math.hypot(sig, lead)) * (math.erf(IFV_H / 2 / (sig * math.sqrt(2))) / max(1e-9, math.erf(IFV_H / 2 / (math.hypot(sig, lead) * math.sqrt(2)))))
                 p = min(1.0, p)
             log.setdefault("at_shots", 0); log["at_shots"] += 1
@@ -587,6 +587,16 @@ if __name__ == "__main__":
                 summary(f"{terr} · {lab} 같이 1:1 — 실전 요인", N, **base, at_real=True)
                 summary(f"{terr} · {lab} 같이 1:1 — 실전 요인 + 정찰 사격", N, **base, at_real=True, recon=True)
                 summary(f"{terr} · {lab} 같이 2:1 2대 — 실전 요인", N, **dict(base, n_att=2, ifv=2), at_real=True)
+        sys.exit()
+    if "balk" in sys.argv:
+        print("| 조건 | 공격 성공 | 공격 측 전투 불능 (사망) | 방어 측 전투 불능 (사망) | 평균 시간 | 소화기 명중률 | IFV 손실 | 정찰 사격 탄 수 | 파편 명중 조각 | 대전차 발사/판 | 대전차 명중률 | 망설임/판 |")
+        print("|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|")
+        for terr in ("숲", "시가지"):
+            for side, lab in (("E", "소련 + BMP-2"), ("W", "서방 + M2A2")):
+                for sk, sl in ((15, "신병"), (45, "숙련"), (75, "베테랑")):
+                    kw = dict(terrain=terr, att_side=side, ifv=1, at=True, ifv_pos="with", armor_buff=True, frag="count", tfix=True, spall=True, at_real=True, recon=True)
+                    kw["skill_w" if side == "E" else "skill_e"] = sk          # 방어 측 숙련만 바꿈
+                    summary(f"{terr} · {lab} 1:1 + 정찰 사격 — 방어 측 {sl}({sk})", N, **kw)
         sys.exit()
     if "recon" in sys.argv:
         print("| 조건 | 공격 성공 | 공격 측 전투 불능 (사망) | 방어 측 전투 불능 (사망) | 평균 시간 | 소화기 명중률 | IFV 손실 | 정찰 사격 탄 수 | 파편 명중 조각 |")
