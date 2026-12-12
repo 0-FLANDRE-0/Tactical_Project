@@ -372,8 +372,8 @@ def run(rng, terrain, att_side="E", n_att=1, arm_sov="6B2", skill_w=45, skill_e=
             log[key] = t + 4.0 * rng.uniform(.8, 1.2)      # 3발 점사, 4초마다
             V["fired_t"] = t
             V["tgt"] = tg
-            # 기관포 고폭(VEHICLE_WEAPONS_VS_INFANTRY §1): BMP-2 30mm R50 5.3m·스트레스 기본 1.9·파편 15, M2A2 25mm 4.1m·1.5·12
-            R50, ST0, FD = (5.3, 1.9, 15) if att_side == "E" else (4.1, 1.5, 12)
+            # 기관포 고폭(VEHICLE_WEAPONS_VS_INFANTRY §1): BMP-2 30mm 3UOF8 R50 3~5m·스트레스 기본 1.9·파편 15, M2A2 25mm 2~3m·1.5·12
+            R50, ST0, FD = (rng.uniform(3, 5), 1.9, 15) if att_side == "E" else (rng.uniform(2, 3), 1.5, 12)   # R50 사용자 확정(2026-12-12)
             for b in range(3):
                 sig = d / 1000 * math.hypot(0.5, 1.0 * (1 if seen else 2))
                 bx, by = tg.x + rng.gauss(0, sig), tg.y + rng.gauss(0, sig)
