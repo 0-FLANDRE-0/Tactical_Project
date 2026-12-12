@@ -96,7 +96,7 @@ def p_rect(w, h, s):
     return math.erf(w / 2 / (s * math.sqrt(2))) * math.erf(h / 2 / (s * math.sqrt(2)))
 
 
-def run(rng, terrain, att_side="E", n_att=1, arm_sov="6B2", skill_w=45, skill_e=45, force=False, ifv=0, at=False, ifv_pos="back", armor_buff=False, at_prio=False, ifv_smoke=False, pre_smoke=False, smoke_kind="ir", frag="old", recon=False):
+def run(rng, terrain, att_side="E", n_att=1, arm_sov="6B2", skill_w=45, skill_e=45, force=False, ifv=0, at=False, ifv_pos="back", armor_buff=False, at_prio=False, ifv_smoke=False, pre_smoke=False, smoke_kind="ir", frag="old", recon=False, tfix=False, spall=False):
     random.seed(rng.random())
     T = TERRAIN[terrain]
     att, dfn = make_squads(rng, att_side, terrain, n_att, arm_sov, skill_w, skill_e)
@@ -311,10 +311,15 @@ def run(rng, terrain, att_side="E", n_att=1, arm_sov="6B2", skill_w=45, skill_e=
             if not cand and not recon:
                 log[key] = t + 1.0
                 continue
+            if cand and tfix:                              # 전투 불능(중상·사망 직전) 병사는 뒤로
+                ok = [c for c in cand if c[1].effective]
+                cand = ok or cand
             if cand:
                 at_men = [c for c in cand if any(a["who"] is c[1] and t - a.get("shot_t", -99) < 15 for a in at_list)]
                 d, tg, seen = min(at_men or cand, key=lambda z: z[0])   # 대전차 사수를 먼저 노림
                 ax, ay = tg.x, tg.y
+                if spall and T["exp_def"] < 1.0:           # 엄폐 뒤: 병사 대신 바로 앞 엄폐물 면에 쏨
+                    ax, ay = tg.x, tg.y + COVER_AIM_OFFSET * (1 if vy > tg.y else -1)
             else:                                          # 정찰 사격: 매복 의심 선을 훑음
                 tg, seen = None, False
                 ax, ay = rng.uniform(*sus_x), sus_y
@@ -337,8 +342,10 @@ def run(rng, terrain, att_side="E", n_att=1, arm_sov="6B2", skill_w=45, skill_e=
                     def _hit(f, fd):
                         log["frag_hits"] += 1
                         frag_wound(f, rng, t, dfn, fd, pen_serious=False)
+                    sp = COVER_SPALL.get(terrain, {}).get(IFV_GUN[att_side], 0.0) if spall else 0.0
+                    e_eff = T["exp_def"] + (1 - T["exp_def"]) * sp
                     frag_burst(rng, bx, by, IFV_GUN[att_side], [f for f in dfn if f.alive],
-                               lambda f: SIL_H["prone"] * T["exp_def"], _hit, _st)
+                               lambda f: SIL_H["prone"] * e_eff, _hit, _st)
                     continue
                 for f in dfn:
                     if not f.alive:
@@ -564,11 +571,19 @@ if __name__ == "__main__":
                 base = dict(terrain=terr, att_side=side, ifv=1, at=True, ifv_pos="with", armor_buff=True)
                 summary(f"{terr} · {lab} 같이 1:1 — 옛 파편(§17 기준)", N, **base)
                 summary(f"{terr} · {lab} 같이 1:1 — 파편 수", N, **base, frag="count")
-                summary(f"{terr} · {lab} 같이 1:1 — 파편 수 + 정찰 사격", N, **base, frag="count", recon=True)
-                if terr != "개활지":
-                    summary(f"{terr} · {lab} 같이 1:1 — 파편 수 + 정찰 사격 + 사전 연막", N, **base, frag="count", recon=True, ifv_smoke=True, pre_smoke=True)
-                summary(f"{terr} · {lab} 같이 2:1 2대 — 파편 수", N, **dict(base, n_att=2, ifv=2), frag="count")
-                summary(f"{terr} · {lab} 같이 2:1 2대 — 파편 수 + 정찰 사격", N, **dict(base, n_att=2, ifv=2), frag="count", recon=True)
+                if "v2" not in sys.argv:
+                    summary(f"{terr} · {lab} 같이 1:1 — 파편 수 + 정찰 사격", N, **base, frag="count", recon=True)
+                    if terr != "개활지":
+                        summary(f"{terr} · {lab} 같이 1:1 — 파편 수 + 정찰 사격 + 사전 연막", N, **base, frag="count", recon=True, ifv_smoke=True, pre_smoke=True)
+                    summary(f"{terr} · {lab} 같이 2:1 2대 — 파편 수", N, **dict(base, n_att=2, ifv=2), frag="count")
+                    summary(f"{terr} · {lab} 같이 2:1 2대 — 파편 수 + 정찰 사격", N, **dict(base, n_att=2, ifv=2), frag="count", recon=True)
+                    continue
+                v2 = dict(frag="count", tfix=True, spall=True)
+                summary(f"{terr} · {lab} 같이 1:1 — 파편 수 + 표적 수정", N, **base, frag="count", tfix=True)
+                summary(f"{terr} · {lab} 같이 1:1 — + 엄폐물 너머 파편", N, **base, **v2)
+                summary(f"{terr} · {lab} 같이 1:1 — + 엄폐물 너머 파편 + 정찰 사격", N, **base, **v2, recon=True)
+                summary(f"{terr} · {lab} 같이 2:1 2대 — + 엄폐물 너머 파편", N, **dict(base, n_att=2, ifv=2), **v2)
+                summary(f"{terr} · {lab} 같이 2:1 2대 — + 엄폐물 너머 파편 + 정찰 사격", N, **dict(base, n_att=2, ifv=2), **v2, recon=True)
         sys.exit()
     if "at" in sys.argv:
         print("| 조건 | 공격 성공 | 공격 측 전투 불능 (사망) | 방어 측 전투 불능 (사망) | 평균 시간 | 소화기 명중률 | IFV 손실 |")
