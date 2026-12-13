@@ -5,7 +5,10 @@ import random, sys
 sys.path.insert(0, "scripts")
 from calc_drone_top import p_pen, fpv_hit, interp, SKILL_TOP
 
-SIDE_PEN = {"M1A2C": .60, "Leo 2A8": .40, "T-90M": .25, "T-14M": .25}   # 측면(PG-7VL) 관통 확률 근사
+SIDE_PEN = {"M1A2C": .60, "Leo 2A8": .40, "T-90M": .25, "T-14M": .25}
+TOP_APS = {"M1A2C+K3": (.5, 4)}               # 상부 능동방호(TAPS 능동층, 제안): 드론 요격 50%, 전차당 4발
+
+def base(t): return t.split("+")[0]   # 측면(PG-7VL) 관통 확률 근사
 HP = {"M1A2C": 1450, "Leo 2A8": 1450, "T-90M": 1450, "T-14M": 1500}
 ZONES = (("측면", .40), ("후면", .25), ("정면", .15), ("주행부", .20))
 CAGE_K = .5                    # PG-7VL 철망 무력화
@@ -17,7 +20,8 @@ DF_LOCATE = {False: .12, True: .03}   # 출격 1회당 운용팀 위치가 잡�
 CB_DELAY, CB_KILL = 3.0, .6           # 위치가 잡히면 3분 뒤 포격·드론 반격, 60% 확률로 팀 무력화
 
 def run(rng, tank, cage, jam, skill, fiber, teams=3, minutes=15, cycle=3.0, spaag=False, cb=False):
-    hp = [HP[tank]] * 4; dead = [False] * 4; immob = [False] * 4
+    hp = [HP[base(tank)]] * 4; dead = [False] * 4; immob = [False] * 4
+    aps = [TOP_APS.get(tank, (0, 0))[1]] * 4
     t, nxt = 0.0, [rng.uniform(0, cycle) for _ in range(teams)]
     pens = 0
     team_ok = [True] * teams; strike = [None] * teams
@@ -45,6 +49,8 @@ def run(rng, tank, cage, jam, skill, fiber, teams=3, minutes=15, cycle=3.0, spaa
                 continue
             if rng.random() > fpv_hit(skill, moving=not immob[k], ew=(jam and not fiber)):
                 continue                                         # 빗나감
+            if aps[k] > 0 and rng.random() < TOP_APS[tank][0]:
+                aps[k] -= 1; continue                            # 상부 능동방호 요격
             if cage and rng.random() < CAGE_K:
                 continue                                         # 철망에 걸림
             if rng.random() < interp(SKILL_TOP, skill):
@@ -59,7 +65,7 @@ def run(rng, tank, cage, jam, skill, fiber, teams=3, minutes=15, cycle=3.0, spaa
                     if rng.random() < .5: immob[k] = True
                     pen = False
                 else:
-                    pen = rng.random() < {"측면": SIDE_PEN[tank], "후면": .95, "정면": 0.0}[z]
+                    pen = rng.random() < {"측면": SIDE_PEN[base(tank)], "후면": .95, "정면": 0.0}[z]
             if pen:
                 pens += 1
                 hp[k] -= 390
@@ -76,6 +82,19 @@ def stats(N=3000, **kw):
         t, d, i, p, r = run(rng, **kw)
         ret += r; dd += d; im += i; tt += t if r else 0
     return ret / N, dd / N, im / N, (tt / max(1, ret))
+
+if __name__ == "__main__" and "kits" in sys.argv:              # 서방 상부 키트 시험(고밀도)
+    print("| 전차·키트 | FPV 팀 | 재머 | 퇴각(15분 안) | 격파 / 4 | 퇴각까지 평균 |")
+    print("|---|---|---|---:|---:|---:|")
+    for tank, cage, lab in (("M1A2C", False, "키트 없음"), ("M1A2C", True, "K1 철망"), ("M1A2C+K2a", True, "K2a 철망 + 지붕 콘탁트-1"),
+                            ("M1A2C+K2b", True, "K2b 철망 + 지붕 ARAT-1"), ("M1A2C+K3", True, "K3 정식 상부 키트(+ 철망)"),
+                            ("Leo 2A8+K2b", True, "Leo 2A8 + K2b"), ("T-90M", True, "(비교) T-90M + 철망")):
+        for tl, tk in (("일반 무선", dict(skill=30, fiber=False)), ("베테랑 광섬유", dict(skill=75, fiber=True))):
+            for jam in (False, True):
+                if tl == "베테랑 광섬유" and jam: continue
+                r, d, i, t = stats(tank=tank, cage=cage, jam=jam, teams=6, cycle=2.0, **tk)
+                print(f"| {lab} | {tl} | {'O' if jam else '—'} | {r:.0%} | {d:.2f} | {t:.1f}분 |")
+    sys.exit()
 
 if __name__ == "__main__" and "counter" in sys.argv:          # 대응 수단 시험(고밀도)
     print("| 전차 | FPV 팀 | 대응 | 퇴각(15분 안) | 격파 / 4 | 퇴각까지 평균 |")
