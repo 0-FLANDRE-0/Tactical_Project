@@ -363,6 +363,15 @@ VEH = {
                  arm=dict(hf=(360, 740), hs=((0.47, (90, 270)), (0.53, (35, 115))), hr=(40, 40), tf=(430, 820), ts=(185, 340), tr=(55, 55), top=(40, 40)),
                  ap=dict(name="M829", ke10=455, ke2k=430, hp=368, kind="KE"), heat=dict(name="M830", ce=480, hp=435),
                  he="HEP", he_n=12, reload=6.0),
+    # FOB 1단계 전차(2026-12-13 해금표): 정본 vehicles/tanks/1989 US·SOVIET, 탄 DEFAULT_TANK_AMMO
+    "T-72A": dict(kind="tank", hp=1000, w=3.59, h=2.23, L=6.95, zt="short", sensor="광학", fam="소련 자동장전",
+                  arm=dict(hf=(385, 520), hs=((1.0, (75, 180)),), hr=(40, 40), tf=(420, 555), ts=(160, 220), tr=(65, 65), top=(45, 45)),
+                  ap=dict(name="3BM26", ke10=435, ke2k=375, hp=372, kind="KE"), heat=dict(name="3BK18M", ce=550, hp=435),
+                  he="125mm HE", he_n=15, reload=7.1),       # T-72A(1983). T-64B(1984)도 거의 같음(차체 400(520)·포탑 420(540))
+    "IPM1": dict(kind="tank", hp=1100, w=3.66, h=2.37, L=7.92, zt="long", sensor="열상", fam="에이브럼스",
+                 arm=dict(hf=(360, 740), hs=((0.47, (90, 270)), (0.53, (35, 115))), hr=(40, 40), tf=(430, 820), ts=(185, 340), tr=(55, 55), top=(40, 40)),
+                 ap=dict(name="M833", ke10=400, ke2k=375, hp=347, kind="KE"), heat=dict(name="M456A2", ce=410, hp=385),
+                 he="HEAT", he_n=12, reload=6.0),   # M456A2 HEAT를 대보병으로(파편 약함)
 }
 KE_ANGLE = [(0, 1.0), (30, .85), (60, .58), (80, .25), (90, .25)]          # 표의 0/30/60° KE 비율(M829 등) 평균
 AP_CURVE = {"KE": [(0, .65), (.07, 1.05), (.14, 1.08), (.71, .65), (.86, .35), (.93, .20), (1, .20)],   # 120mm APFSDS 공통

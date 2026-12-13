@@ -69,7 +69,7 @@ def make_side(side, role, y0, skill, n_veh, tanks, extra_at, rng):
         men.append(s)
         ats.append(dict(AT_EXTRA[name], who=s))
     vname = ("BMP-2" if side == "E" else "M2A2")
-    tname = ("T-80B" if side == "E" else "M1A1")
+    tname = TANK_NAME[side]
     vehs = []
     for k in range(n_veh):
         vehs.append(new_veh(vname, -10 + 140 * k / max(1, n_veh - 1), y0 + (-30 if role == "def" else 0), role))
@@ -706,7 +706,11 @@ def summary(label, N, **kw):
           f"{ats/N:.1f} ({ath/max(1,ats)*100:.0f}%) | {atgm/N:.1f} | {tt/N:.0f}s |")
 
 
+TANK_NAME = {"E": "T-80B", "W": "M1A1"}
+
 if __name__ == "__main__":
+    if "tier1" in sys.argv:                                   # FOB 1단계 전차(T-72A(1983) / IPM1)
+        TANK_NAME.update(E="T-72A", W="IPM1")
     N = int(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1].isdigit() else 100
     if "support" in sys.argv:
         sides = [a for a in sys.argv if a in ("E", "W")] or ["E", "W"]
