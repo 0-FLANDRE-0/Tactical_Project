@@ -32,10 +32,11 @@ def p_pen(t, h, cage):
             p += wa * we * (1.0 if c > prot else 0.0)
     return p * ((1 - cage_k) if cage else 1.0)
 
-print("| 탄두 \\ 전차 | " + " | ".join(TANKS) + " |")
-print("|---|" + "---:|" * len(TANKS))
-for h in HEADS:
-    print(f"| {h} | " + " | ".join(f"{p_pen(t, h, False):.0%} / {p_pen(t, h, True):.0%}" for t in TANKS) + " |")
+if __name__ == "__main__":
+    print("| 탄두 \\ 전차 | " + " | ".join(TANKS) + " |")
+    print("|---|" + "---:|" * len(TANKS))
+    for h in HEADS:
+        print(f"| {h} | " + " | ".join(f"{p_pen(t, h, False):.0%} / {p_pen(t, h, True):.0%}" for t in TANKS) + " |")
 
 # ---------- 운용팀 능력·스트레스 (2026-12-13 사용자 방향, 시험값) ----------
 def interp(pts, x):

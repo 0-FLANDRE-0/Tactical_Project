@@ -1,0 +1,80 @@
+"""전차 소대 vs FPV 운용팀 (DRONES_EW_MODERN.md §3·3-A·5, 2026-12-13 시험).
+전차 4대가 3km를 시속 12km로 전진(15분). FPV 운용팀 3개가 3분마다 1대씩 출격. 소대 절반이 격파·기동 불능이면 퇴각.
+관통 1회 = 기본 피해 390HP(PG-7VL) + 치명 확률 35%(탄약·기관·승무원). 궤도 명중은 50% 기동 불능."""
+import random, sys
+sys.path.insert(0, "scripts")
+from calc_drone_top import p_pen, fpv_hit, interp, SKILL_TOP
+
+SIDE_PEN = {"M1A2C": .60, "Leo 2A8": .40, "T-90M": .25, "T-14M": .25}   # 측면(PG-7VL) 관통 확률 근사
+HP = {"M1A2C": 1450, "Leo 2A8": 1450, "T-90M": 1450, "T-14M": 1500}
+ZONES = (("측면", .40), ("후면", .25), ("정면", .15), ("주행부", .20))
+CAGE_K = .5                    # PG-7VL 철망 무력화
+JAM_LOSS = .5                  # 재머 영향권에서 링크 끊김(끊기면 사실상 실패)
+SHOOTDOWN = .10                # 전차 승무원 기관총 등으로 접근 중 격추
+
+def run(rng, tank, cage, jam, skill, fiber, teams=3, minutes=15, cycle=3.0):
+    hp = [HP[tank]] * 4; dead = [False] * 4; immob = [False] * 4
+    t, nxt = 0.0, [rng.uniform(0, cycle) for _ in range(teams)]
+    pens = 0
+    while t < minutes:
+        t += .25
+        for i in range(teams):
+            if t < nxt[i]:
+                continue
+            nxt[i] = t + cycle * rng.uniform(.8, 1.2)
+            alive = [k for k in range(4) if not dead[k]]
+            if not alive:
+                break
+            k = rng.choice(alive)
+            if rng.random() < SHOOTDOWN:
+                continue
+            if jam and not fiber and rng.random() < JAM_LOSS:
+                continue
+            if rng.random() > fpv_hit(skill, moving=not immob[k], ew=(jam and not fiber)):
+                continue                                         # 빗나감
+            if cage and rng.random() < CAGE_K:
+                continue                                         # 철망에 걸림
+            if rng.random() < interp(SKILL_TOP, skill):
+                pen = rng.random() < p_pen(tank, "FPV + PG-7VL(CE 540)", False)
+            else:
+                r, z = rng.random(), None
+                for nm, w in ZONES:
+                    if r < w: z = nm; break
+                    r -= w
+                z = z or "주행부"
+                if z == "주행부":
+                    if rng.random() < .5: immob[k] = True
+                    pen = False
+                else:
+                    pen = rng.random() < {"측면": SIDE_PEN[tank], "후면": .95, "정면": 0.0}[z]
+            if pen:
+                pens += 1
+                hp[k] -= 390
+                if hp[k] <= 0 or rng.random() < .35:
+                    dead[k] = True
+        if sum(dead[k] or immob[k] for k in range(4)) >= 2:
+            return t, sum(dead), sum(immob[k] and not dead[k] for k in range(4)), pens, True
+    return minutes, sum(dead), sum(immob[k] and not dead[k] for k in range(4)), pens, False
+
+def stats(N=3000, **kw):
+    rng = random.Random(7)
+    ret = dd = im = tt = 0
+    for _ in range(N):
+        t, d, i, p, r = run(rng, **kw)
+        ret += r; dd += d; im += i; tt += t if r else 0
+    return ret / N, dd / N, im / N, (tt / max(1, ret))
+
+if __name__ == "__main__":
+    dense = "dense" in sys.argv                                 # 고밀도: 팀 6개, 2분 주기(15분에 약 45발)
+    extra = dict(teams=6, cycle=2.0) if dense else {}
+    print(f"### {'고밀도(팀 6·2분 주기)' if dense else '기본(팀 3·3분 주기)'}")
+    print("| 전차 | 조건 | 퇴각(15분 안) | 격파 / 4 | 기동 불능 / 4 | 퇴각까지 평균 |")
+    print("|---|---|---:|---:|---:|---:|")
+    for tank in ("M1A2C", "Leo 2A8", "T-90M", "T-14M"):
+        for lab, kw in (("일반 팀, 대응 없음", dict(cage=False, jam=False, skill=30, fiber=False)),
+                        ("일반 팀, 철망", dict(cage=True, jam=False, skill=30, fiber=False)),
+                        ("일반 팀, 철망 + 재머", dict(cage=True, jam=True, skill=30, fiber=False)),
+                        ("베테랑 팀, 철망 + 재머", dict(cage=True, jam=True, skill=75, fiber=False)),
+                        ("베테랑 광섬유, 철망 + 재머", dict(cage=True, jam=True, skill=75, fiber=True))):
+            r, d, i, t = stats(tank=tank, **kw, **extra)
+            print(f"| {tank} | {lab} | {r:.0%} | {d:.2f} | {i:.2f} | {t:.1f}분 |")
