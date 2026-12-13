@@ -36,3 +36,27 @@ print("| 탄두 \\ 전차 | " + " | ".join(TANKS) + " |")
 print("|---|" + "---:|" * len(TANKS))
 for h in HEADS:
     print(f"| {h} | " + " | ".join(f"{p_pen(t, h, False):.0%} / {p_pen(t, h, True):.0%}" for t in TANKS) + " |")
+
+# ---------- 운용팀 능력·스트레스 (2026-12-13 사용자 방향, 시험값) ----------
+def interp(pts, x):
+    for (a, u), (b, v) in zip(pts, pts[1:]):
+        if x <= b:
+            return u + (v - u) * (x - a) / (b - a)
+    return pts[-1][1]
+SKILL_HIT = [(0, .45), (15, .55), (30, .70), (45, .82), (60, .90), (75, .95), (90, 1.0), (100, 1.03)]
+SKILL_TOP = [(0, .20), (15, .25), (30, .38), (45, .50), (60, .60), (75, .70), (90, .78), (100, .82)]
+STRESS_HIT = {0: 1.0, 1: .95, 2: .85, 3: .65}          # 4단계는 조종 불가
+BASE_HIT = .85
+
+def fpv_hit(skill, stress=0, moving=False, ew=False):
+    p = BASE_HIT * interp(SKILL_HIT, skill) * STRESS_HIT[stress] * (.8 if moving else 1.0) * (.6 if ew else 1.0)
+    return min(.95, p)
+
+if __name__ == "__main__":
+    print("\n### FPV(PG-7VL) 1발당 — 차량 명중 · 그중 상부 · 상부 관통(철망 없음): 표적 정지")
+    print("| 운용팀 | 차량 명중 | 상부 비율 | M1A2C 상부 관통 | T-90M 상부 관통 | 이동 표적 명중 | 재머 영향 명중 | 스트레스 3단계 명중 |")
+    print("|---|---:|---:|---:|---:|---:|---:|---:|")
+    for nm, sk in (("신병(15)", 15), ("일반(30)", 30), ("숙련(45)", 45), ("베테랑(75)", 75), ("정예(90)", 90)):
+        h = fpv_hit(sk); top = interp(SKILL_TOP, sk)
+        print(f"| {nm} | {h:.0%} | {top:.0%} | {h*top*p_pen('M1A2C','FPV + PG-7VL(CE 540)',False):.0%} | "
+              f"{h*top*p_pen('T-90M','FPV + PG-7VL(CE 540)',False):.0%} | {fpv_hit(sk, moving=True):.0%} | {fpv_hit(sk, ew=True):.0%} | {fpv_hit(sk, stress=3):.0%} |")
