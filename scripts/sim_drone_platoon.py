@@ -87,7 +87,7 @@ if __name__ == "__main__" and "kits" in sys.argv:              # 서방 상부 �
     print("| 전차·키트 | FPV 팀 | 재머 | 퇴각(15분 안) | 격파 / 4 | 퇴각까지 평균 |")
     print("|---|---|---|---:|---:|---:|")
     for tank, cage, lab in (("M1A2C", False, "키트 없음"), ("M1A2C", True, "K1 철망"), ("M1A2C+K2a", True, "K2a 철망 + 지붕 콘탁트-1"),
-                            ("M1A2C+K2b", True, "K2b 철망 + 지붕 ARAT-1"), ("M1A2C+K3", True, "K3 정식 상부 키트(+ 철망)"),
+                            ("M1A2C+K2b", True, "K2b 철망 + 이중 콘탁트-1 스크린"), ("M1A2C+K3", True, "K3 정식 상부 키트(+ 철망)"),
                             ("Leo 2A8+K2b", True, "Leo 2A8 + K2b"), ("T-90M", True, "(비교) T-90M + 철망")):
         for tl, tk in (("일반 무선", dict(skill=30, fiber=False)), ("베테랑 광섬유", dict(skill=75, fiber=True))):
             for jam in (False, True):

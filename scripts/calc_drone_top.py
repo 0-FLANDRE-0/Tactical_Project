@@ -8,9 +8,9 @@ TANKS = {  # 기본 CE, (증가장갑 합계 CE, 피복), (ERA 추가 CE, 피복
     "(1989) T-80B": (45, None, None),
     # 서방 상부 키트(2026-12-13 사용자 확정 3단계, 수치 제안) — 철망은 run의 cage로 따로
     "M1A2C+K2a": (40, None, (380, .60)),        # 철망 + 지붕 콘탁트-1(우크라이나 현장식, +5/+380 정본값)
-    "M1A2C+K2b": (40, None, (520, .60)),        # 철망 + 지붕 ARAT-1(서방 키트, +10/+520 정본값)
+    "M1A2C+K2b": (40, None, (380, .60, 2)),     # 철망 + 지붕 이중 콘탁트-1 스크린(겹마다 +380·피복 60% 독립)
     "M1A2C+K3": (40, (440, .85), None),          # 정식 상부 장갑(TAPS급 수동층 +400) — 상부 능동방호는 소대 시뮬에서
-    "Leo 2A8+K2b": (45, (285, .65), (520, .60)),
+    "Leo 2A8+K2b": (45, (285, .65), (380, .60, 2)),
 }
 HEADS = {  # CE, 탠덤, 철망 무력화 확률
     "소형 투하탄(CE 100†)": (100, False, .6),
@@ -28,12 +28,16 @@ def p_pen(t, h, cage):
         ce_era = ce
     p = 0.0
     a_cov = add[1] if add else 0; a_val = add[0] if add else base
-    e_cov = era[1] if era else 0; e_add = era[0] if era else 0
+    e_add = era[0] if era else 0
+    if era and len(era) > 2:                     # 이중층: 겹마다 독립 피복 → 0·1·2겹
+        c1 = era[1]; layers = ((2, c1 * c1), (1, 2 * c1 * (1 - c1)), (0, (1 - c1) ** 2))
+    else:
+        e_cov = era[1] if era else 0; layers = ((1, e_cov), (0, 1 - e_cov))
     for in_add, wa in ((True, a_cov), (False, 1 - a_cov)):
         arm = a_val if in_add else base
-        for in_era, we in ((True, e_cov), (False, 1 - e_cov)):
-            c = ce_era if (tandem and in_era) else ce
-            prot = arm + (0 if (tandem or not in_era) else e_add)
+        for n, we in layers:
+            c = ce_era if (tandem and n) else ce
+            prot = arm + (0 if tandem else e_add * n)
             p += wa * we * (1.0 if c > prot else 0.0)
     return p * ((1 - cage_k) if cage else 1.0)
 
