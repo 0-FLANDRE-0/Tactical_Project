@@ -154,6 +154,7 @@ FRAG = {
     "73mm":      ((8.0, 10.0), (350, 550), 12, 3.2),
     "HEAT":      ((5.0, 8.0), (140, 350), 12, 2.5),
     "HEP":       ((8.0, 12.0), (350, 800), 12, 3.8),
+    "HEAT-MP":   ((8.0, 12.0), (350, 800), 12, 3.8),   # M830·DM12 120mm 다목적 HEAT(파편 슬리브) — 대보병은 HEP 자리값 그대로 씀
     "125mm HE":  ((15.0, 18.0), (1200, 1800), 12, 5.9),
     "155mm":     ((25.0, 25.0), (2800, 4000), 12, 9.0),   # 포병 §1-B R50 25m, 파편 수는 R50에서 역산
 }
@@ -216,8 +217,8 @@ IFV_FRONT = {"E": (3.15, 2.45), "W": (3.6, 2.97)}
 # 엄폐 뒤 병사는 직접 맞히는 대신 바로 앞 엄폐물(벽·창틀·통나무)에 쏴서 터뜨린다 → 파편·벽 조각(스폴)이 엄폐 너머로 들어간다.
 # 값 = 가려진 몸 중 그래도 파편에 노출되는 비율. 보이는 높이 = 실루엣 × (노출 + (1 − 노출) × 이 값)
 COVER_SPALL = {
-    "시가지": {"20mm": .20, "25mm": .25, "30mm UOR6": .25, "30mm UOF8": .35, "73mm": .55, "HEAT": .50, "HEP": .75, "125mm HE": .85, "155mm": .90},
-    "숲":     {"20mm": .25, "25mm": .30, "30mm UOR6": .30, "30mm UOF8": .40, "73mm": .55, "HEAT": .50, "HEP": .70, "125mm HE": .85, "155mm": .90},
+    "시가지": {"20mm": .20, "25mm": .25, "30mm UOR6": .25, "30mm UOF8": .35, "73mm": .55, "HEAT": .50, "HEP": .75, "HEAT-MP": .75, "125mm HE": .85, "155mm": .90},
+    "숲":     {"20mm": .25, "25mm": .30, "30mm UOR6": .30, "30mm UOF8": .40, "73mm": .55, "HEAT": .50, "HEP": .70, "HEAT-MP": .70, "125mm HE": .85, "155mm": .90},
 }
 # 엄폐 뒤 병사를 노릴 때 조준점 = 병사 앞 엄폐물 면까지 거리(m), 탄마다 범위 안에서 고름 (DESIGN §11-F, 사용자 확정: 지형별로 다르게 + 편차)
 COVER_AIM_OFFSET = {"시가지": (0.3, 1.0),   # 창틀·벽 바로 앞 ~ 벽 바깥
@@ -277,7 +278,7 @@ def crew_obs_mul(commander):
 TANK = {
     "E": dict(name="T-80B (1984)", hp=1200, ce=(540, 575), w=3.6, h=2.2, shell="125mm HE", he=15, reload=8.0, coax="7.62",
               L=6.98, side=((1.0, 185),), tside=215, rear=(40, 70), top=45, glacis="경사 상부", zt="short"),
-    "W": dict(name="M1A1", hp=1200, ce=(740, 820), w=3.66, h=2.44, shell="HEP", he=12, reload=8.0, coax="7.62",
+    "W": dict(name="M1A1", hp=1200, ce=(740, 820), w=3.66, h=2.44, shell="HEAT-MP", he=12, reload=8.0, coax="7.62",
               L=7.92, side=((0.47, 270), (0.53, 115)), tside=340, rear=(40, 55), top=40, glacis="극경사", zt="long"),
 }   # he = 대보병 고폭 적재(시험 가정): T-80B 3OF26, M1A1 M830 HEAT-MP
 COAX_BURST, COAX_INTERVAL, COAX_SIG = 8, 3.0, 1.0      # 공축 기관총: 8발 점사, 3초마다, 산포 mrad
@@ -362,7 +363,7 @@ VEH = {
     "M1A1": dict(kind="tank", hp=1200, w=3.66, h=2.44, L=7.92, zt="long", sensor="열상", fam="에이브럼스",
                  arm=dict(hf=(360, 740), hs=((0.47, (90, 270)), (0.53, (35, 115))), hr=(40, 40), tf=(430, 820), ts=(185, 340), tr=(55, 55), top=(40, 40)),
                  ap=dict(name="M829", ke10=455, ke2k=430, hp=368, kind="KE"), heat=dict(name="M830", ce=480, hp=435),
-                 he="HEP", he_n=12, reload=6.0),
+                 he="HEAT-MP", he_n=12, reload=6.0),   # 미·서독 120mm에는 HEP 없음 — M830 HEAT-MP(2026-12-13 사용자 지적)
     # FOB 1단계 전차(2026-12-13 해금표): 정본 vehicles/tanks/1989 US·SOVIET, 탄 DEFAULT_TANK_AMMO
     "T-72A": dict(kind="tank", hp=1000, w=3.59, h=2.23, L=6.95, zt="short", sensor="광학", fam="소련 자동장전",
                   arm=dict(hf=(385, 520), hs=((1.0, (75, 180)),), hr=(40, 40), tf=(420, 555), ts=(160, 220), tr=(65, 65), top=(45, 45)),
@@ -432,13 +433,14 @@ STRUCT_R_BY = {"82mm": 2.0, "120mm 박격포": 3.0, "125mm HE": 2.0, "155mm": 5.
 # 구조 피해(포탄 1발 직격 기준) · 대구조물 여부 · 콘크리트 관통(감쇄 절반)
 SHELL_STRUCT = {
     "82mm": (50, False, False), "120mm 박격포": (110, False, False),
-    "125mm HE": (180, False, False), "HEP": (160, False, False), "HEAT": (70, False, False),
+    "125mm HE": (180, False, False), "HEP": (160, False, False), "HEAT": (70, False, False), "HEAT-MP": (90, False, False),
     "155mm": (300, True, False), "152mm 콘크리트 관통": (550, True, True), "203mm": (650, True, False),
     "25mm": (12, False, False), "30mm UOF8": (15, False, False), "30mm UOR6": (12, False, False),
 }
 COLLAPSE_WOUND = {3: .30, 4: .50}                # 덮개·벙커가 무너질 때 안의 병사 부상 확률
 # 직사 관통 효과(사용자 2026-12-13): HEAT는 콘크리트도 뚫지만 안쪽 피해는 작다, HEP는 안쪽 박리(스캐빙)로 어느 정도 피해
-DIRECT_INSIDE = {("HEAT", 3): .30, ("HEAT", 4): .30, ("HEP", 3): .20, ("HEP", 4): .50}
+DIRECT_INSIDE = {("HEAT", 3): .30, ("HEAT", 4): .30, ("HEAT-MP", 3): .35, ("HEAT-MP", 4): .35, ("HEP", 3): .20, ("HEP", 4): .50}
+# HEP/HESH 직사는 영국 120mm L31 HESH·미국 105mm M393A2 HEP(M60A3·M1 선택탄)만. 미·서독 120mm는 HEAT-MP.
 ARTY_HE = {"E": dict(name="2S3 152mm", tubes=6, shell="155mm", interval=30.0, volleys=8, sig0=60.0, adj=.7, sigmin=20.0, danger=300.0),
            "W": dict(name="M109A3G 155mm", tubes=6, shell="155mm", interval=30.0, volleys=8, sig0=60.0, adj=.7, sigmin=20.0, danger=300.0),
            "E_H": dict(name="2S7 203mm", tubes=4, shell="203mm", interval=60.0, volleys=6, sig0=70.0, adj=.7, sigmin=25.0, danger=400.0),

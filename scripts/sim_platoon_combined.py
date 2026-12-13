@@ -613,7 +613,7 @@ def run(rng, terrain="숲", att_side="E", skill_a=45, skill_d=45, att_veh=3, att
             atm = [c for c in cand if any(a["who"] is c[1] and t - a.get("shot_t", -99) < 15 for a in (at_d if mine_att else at_a))]
             d, tg = min(atm or cand, key=lambda z: z[0])
             if V["kind"] == "tank" and V["gun_mul"] < 9 and lvl(tg) >= 3:
-                shell, n, iv = ("HEP" if V["he"] == "HEP" else "HEAT"), 1, V["reload"] * 1.2   # 진지·벙커: 관통탄두(HEAT/HEP)
+                shell, n, iv = (V["he"] if V["he"] in ("HEP", "HEAT-MP") else "HEAT"), 1, V["reload"] * 1.2   # 진지·벙커: 관통탄두(HEAT·HEAT-MP·HEP)
             elif V["kind"] == "tank" and V["he_left"] > 0 and V["gun_mul"] < 9:
                 shell, n, iv = V["he"], 1, V["reload"] * 1.2
                 V["he_left"] -= 1
@@ -646,10 +646,10 @@ def run(rng, terrain="숲", att_side="E", skill_a=45, skill_d=45, att_veh=3, att
                 elif lvl(tg) >= 3:
                     dd = math.hypot(tg.x - bx, tg.y - by)
                     struct_hit(tg, shell, dd)
-                    key = ("HEAT" if shell == "HEAT" else "HEP" if shell == "HEP" else None, lvl(tg))
+                    key = (shell if shell in ("HEAT", "HEAT-MP", "HEP") else None, lvl(tg))
                     if dd < 1.0 and key in DIRECT_INSIDE and tg.alive and rng.random() < DIRECT_INSIDE[key]:
                         log_s["inside"] = log_s.get("inside", 0) + 1
-                        frag_wound(tg, rng, t, foes_m, 30 if key[0] == "HEAT" else 20, pen_serious=(key[0] == "HEAT"))
+                        frag_wound(tg, rng, t, foes_m, 20 if key[0] == "HEP" else 30, pen_serious=(key[0] != "HEP"))
                     if dd < 1.0:
                         tg.add_stress(20, t)
                 frag_burst(rng, bx, by, shell, [f for f in foes_m if f.alive and getattr(f, "ride", None) is None],
@@ -803,7 +803,8 @@ if __name__ == "__main__" and "fortfire" in sys.argv:          # 진지 파괴 �
     FN = {3: "엄개호", 4: "벙커", "mix": "혼합(기관총 벙커 + 엄개)", "mix2": "혼합(기관총 벙커 + 개인호)"}
     FORT_LEVELS = ("mix", "mix2") if "mix" in sys.argv else (3, 4)
     for terr in terrs:
-        for side, lab, tanks in (("E", "소련 → 미군", ("T-72A",)), ("W", "미군 → 소련", ("IPM1", "M1A1"))):
+        for side, lab, tanks in ((("W", "미군 → 소련", ("M1A1",)),) if "m1a1" in sys.argv else
+                                 (("E", "소련 → 미군", ("T-72A",)), ("W", "미군 → 소련", ("IPM1", "M1A1")))):
             for tn in tanks:
                 TANK_NAME[side] = tn
                 for fl in FORT_LEVELS:
