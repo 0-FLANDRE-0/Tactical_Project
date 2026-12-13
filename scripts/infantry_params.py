@@ -420,3 +420,27 @@ FORT_AIR = {0: 1.0, 1: .7 / .8, 2: .5 / .8, 3: .05 / .8, 4: .02 / .8}           
 FORT_DIRECT_R = 1.0                                               # 호 안에 떨어짐: 이 거리 안 폭발은 3단계 미만이면 방호 없음
 FORT_DET = {0: 1.0, 1: 1.0, 2: .8, 3: .7, 4: .6}                  # 발견 배율
 FORT_STRESS = {0: 1.0, 1: .9, 2: .8, 3: .7, 4: .6}                # 스트레스 증가 배율(호 안의 안정감, 가정)
+
+
+# ---------- 진지 구조 피해·포병 고폭 (2026-12-13, BASES_SUPPLY_NETWORK 구조물 피해 규칙의 진지판 — 시험값) ----------
+FRAG["203mm"] = ((32.0, 32.0), (4500, 6500), 12, 12.0)                # M110·2S7 고폭(시험값)
+FRAG["152mm 콘크리트 관통"] = ((12.0, 12.0), (800, 1200), 12, 7.0)   # 두꺼운 탄체·작은 작약: 파편 적음
+POS_HP = {3: 300, 4: 1000}                       # 진지 1개(병사 1명 자리) 덮개/벙커 체력
+POS_RED = {3: .10, 4: .18}                       # 재질 감쇄: 흙·통나무 엄개 10%, 콘크리트 벙커 18%
+STRUCT_R = 2.0                                   # 기본 구조 피해 반경(포탄별 STRUCT_R_BY 우선)
+STRUCT_R_BY = {"82mm": 2.0, "120mm 박격포": 3.0, "125mm HE": 2.0, "155mm": 5.0, "152mm 콘크리트 관통": 4.0, "203mm": 7.0}
+# 구조 피해(포탄 1발 직격 기준) · 대구조물 여부 · 콘크리트 관통(감쇄 절반)
+SHELL_STRUCT = {
+    "82mm": (50, False, False), "120mm 박격포": (110, False, False),
+    "125mm HE": (180, False, False), "HEP": (160, False, False), "HEAT": (70, False, False),
+    "155mm": (300, True, False), "152mm 콘크리트 관통": (550, True, True), "203mm": (650, True, False),
+    "25mm": (12, False, False), "30mm UOF8": (15, False, False), "30mm UOR6": (12, False, False),
+}
+COLLAPSE_WOUND = {3: .30, 4: .50}                # 덮개·벙커가 무너질 때 안의 병사 부상 확률
+# 직사 관통 효과(사용자 2026-12-13): HEAT는 콘크리트도 뚫지만 안쪽 피해는 작다, HEP는 안쪽 박리(스캐빙)로 어느 정도 피해
+DIRECT_INSIDE = {("HEAT", 3): .30, ("HEAT", 4): .30, ("HEP", 3): .20, ("HEP", 4): .50}
+ARTY_HE = {"E": dict(name="2S3 152mm", tubes=6, shell="155mm", interval=30.0, volleys=8, sig0=60.0, adj=.7, sigmin=20.0, danger=300.0),
+           "W": dict(name="M109A3G 155mm", tubes=6, shell="155mm", interval=30.0, volleys=8, sig0=60.0, adj=.7, sigmin=20.0, danger=300.0),
+           "E_H": dict(name="2S7 203mm", tubes=4, shell="203mm", interval=60.0, volleys=6, sig0=70.0, adj=.7, sigmin=25.0, danger=400.0),
+           "W_H": dict(name="M110A2 203mm", tubes=4, shell="203mm", interval=60.0, volleys=6, sig0=70.0, adj=.7, sigmin=25.0, danger=400.0),
+           "E_CP": dict(name="2S3 152mm 콘크리트 관통", tubes=6, shell="152mm 콘크리트 관통", interval=30.0, volleys=8, sig0=60.0, adj=.7, sigmin=20.0, danger=300.0)}

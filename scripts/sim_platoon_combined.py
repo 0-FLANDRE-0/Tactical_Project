@@ -189,7 +189,33 @@ def run(rng, terrain="숲", att_side="E", skill_a=45, skill_d=45, att_veh=3, att
     dfn, at_d, veh_d = make_side(def_side, "def", 0.0, skill_d, def_veh, 0, def_extra, rng)
     for s_ in dfn:
         s_.buff = getattr(s_, "buff", 1.0) * FORT_STRESS[fort]
-    cover_ke = max(T["cover_ke"], FORT_KE[fort])
+        s_.pos_lvl = fort
+        s_.pos_hp = POS_HP.get(fort, 0)
+    for s_ in att:
+        s_.pos_lvl = 0
+    log_s = {}                                           # 진지 붕괴·직사 관통 기록 → 끝에 log로 합침
+
+    def lvl(f):
+        return getattr(f, "pos_lvl", 0)
+
+    def struct_hit(f, shell, dist):
+        """진지 구조 피해(직격 반경 안). 무너지면 개인호(2단계)로 떨어지고 안의 병사가 다칠 수 있다."""
+        L = lvl(f)
+        R = STRUCT_R_BY.get(shell, STRUCT_R)
+        if L < 3 or dist > R or shell not in SHELL_STRUCT:
+            return
+        dmg, anti, cp = SHELL_STRUCT[shell]
+        red = POS_RED[L] * (.5 if cp else 1.0)
+        mul = 1.0 if anti else .8
+        if shell in ("25mm", "30mm UOF8", "30mm UOR6"):
+            mul, red = .1, min(.9, red * 2)
+        f.pos_hp -= dmg * mul * (1 - red) * (1 - dist / (R * 2))
+        if f.pos_hp <= 0:
+            f.pos_lvl = 2
+            log_s["collapse"] = log_s.get("collapse", 0) + 1
+            if f.alive and rng.random() < COLLAPSE_WOUND[L]:
+                frag_wound(f, rng, t, dfn, 20, pen_serious=False)
+            f.add_stress(25, t)
     if elev and terrain in SHOOTER_ELEV:
         for a in at_d:
             a["elev"] = rng.choice(SHOOTER_ELEV[terrain])
@@ -205,6 +231,7 @@ def run(rng, terrain="숲", att_side="E", skill_a=45, skill_d=45, att_veh=3, att
         for m in att:
             m.ride = None
     log = dict(shots=0, hits=0)
+    log_s = log
     sensor_mul = {s: (OPTIC_CAMO_MUL[terrain] if VEH_SENSOR[s] == "광학" else 1.0) for s in ("E", "W")}
     t = phase_t = 0.0
     moving_team = 0
@@ -259,6 +286,9 @@ def run(rng, terrain="숲", att_side="E", skill_a=45, skill_d=45, att_veh=3, att
     mort = {"att": dict(MORTAR[att_side], left=MORTAR[att_side]["volleys"], next=5.0, sig=MORTAR_SIG0, aim=None),
             "def": dict(MORTAR[def_side], left=MORTAR[def_side]["volleys"], next=0.0, sig=MORTAR_SIG0, aim=None)} \
         if support in ("mortar", "smoke") else {}
+    prep = ARTY_HE["E_CP" if (support == "arty_cp" and att_side == "E") else
+                   att_side + "_H" if support == "arty_heavy" else att_side] \
+        if support in ("arty", "arty_cp", "arty_heavy") else None          # 공격 준비사격: 돌격 전에 방어선에 일제 사격
     sm_cfg = ARTY_SMOKE[att_side] if support == "smoke" else None
     sm_next = 0.0
     seen_att = []                                       # 방어 측이 이번 틱에 본 공격 측 병사(박격포 관측)
@@ -267,10 +297,10 @@ def run(rng, terrain="숲", att_side="E", skill_a=45, skill_d=45, att_veh=3, att
         return ("stand" if s.moving else "prone") if is_att(s) else "prone"
 
     def exposure(s):
-        return (1.0 if s.moving else T["exp_att_halt"]) if is_att(s) else T["exp_def"] * FORT_SA[fort]
+        return (1.0 if s.moving else T["exp_att_halt"]) if is_att(s) else T["exp_def"] * FORT_SA[lvl(s)]
 
     def conceal(s):
-        return (T["conc_att"] if is_att(s) else T["conc_def"] * FORT_DET[fort]) * getattr(s, "hide", 1.0)
+        return (T["conc_att"] if is_att(s) else T["conc_def"] * FORT_DET[lvl(s)]) * getattr(s, "hide", 1.0)
 
     def ident_man(tg, base, extra=1.0, frm=None, thermal=False):
         size = math.sqrt(0.45 * SIL_H[posture(tg)] * exposure(tg) / 8.3)
@@ -296,12 +326,35 @@ def run(rng, terrain="숲", att_side="E", skill_a=45, skill_d=45, att_veh=3, att
 
     def fort_h(f, bx, by, table):
         """진지 안 방어 병사의 파편 노출 높이. 호 안 직격(FORT_DIRECT_R 안)은 3단계 미만이면 방호 없음."""
-        if math.hypot(f.x - bx, f.y - by) < FORT_DIRECT_R and fort < 3:
+        if math.hypot(f.x - bx, f.y - by) < FORT_DIRECT_R and lvl(f) < 3:
             return SIL_H["prone"]
-        return SIL_H["prone"] * table[fort]
+        return SIL_H["prone"] * table[lvl(f)]
 
     def vis_ok(ax, ay, bx, by):
         return abs(ay - by) <= LOS_CAP[terrain] + 1e-6 or terrain == "개활지"     # 숲·건물 깊이(앞뒤 간격)로 시야 제한
+
+    if prep:                                                 # 준비사격(시계 시작 전, 관측 조정 사격)
+        sig = prep["sig0"]
+        for _v in range(prep["volleys"]):
+            aim = (rng.uniform(*sus_x), sus_y)
+            bias = (rng.gauss(0, sig), rng.gauss(0, sig))
+            for _ in range(prep["tubes"]):
+                bx = aim[0] + bias[0] + rng.gauss(0, prep["sigmin"])
+                by = aim[1] + bias[1] + rng.gauss(0, prep["sigmin"])
+                pool = [f for f in dfn if f.alive]
+                for f in pool:
+                    struct_hit(f, prep["shell"], math.hypot(f.x - bx, f.y - by))
+
+                def _hit(f, fd, pool_=pool):
+                    log["prep_frag"] = log.get("prep_frag", 0) + 1
+                    frag_wound(f, rng, t, pool_, fd, pen_serious=False)
+
+                def _st(f, df, st0):
+                    f.add_stress(st0 * df, t)
+                frag_burst(rng, bx, by, prep["shell"], pool,
+                           lambda f, bx=bx, by=by: fort_h(f, bx, by, FORT_GROUND) if lvl(f) else SIL_H["prone"] * exposure(f),
+                           _hit, _st)
+            sig = max(prep["sigmin"], sig * prep["adj"])
 
     while t < TMAX:
         t += DT
@@ -368,7 +421,7 @@ def run(rng, terrain="숲", att_side="E", skill_a=45, skill_d=45, att_veh=3, att
                 if M["left"] <= 0 or t < M["next"]:
                     continue
                 if role == "att":
-                    if a_front < MORTAR_DANGER_CLOSE:
+                    if a_front < M.get("danger", MORTAR_DANGER_CLOSE):
                         continue
                     aim = (rng.uniform(*sus_x), sus_y)                  # 매복 의심 선(숲 가장자리·건물 줄)
                     tgts = dfn
@@ -380,7 +433,7 @@ def run(rng, terrain="숲", att_side="E", skill_a=45, skill_d=45, att_veh=3, att
                     aim = (f0.x, f0.y)
                     tgts = att
                 if M["aim"] is not None and math.hypot(aim[0] - M["aim"][0], aim[1] - M["aim"][1]) < 60:
-                    M["sig"] = max(MORTAR_SIG_MIN, M["sig"] * MORTAR_ADJ)   # 같은 곳을 계속 쏘면 조정
+                    M["sig"] = max(M.get("sigmin", MORTAR_SIG_MIN), M["sig"] * M.get("adj", MORTAR_ADJ))   # 같은 곳을 계속 쏘면 조정
                 else:
                     M["sig"] = MORTAR_SIG0
                 M["aim"] = aim
@@ -389,8 +442,8 @@ def run(rng, terrain="숲", att_side="E", skill_a=45, skill_d=45, att_veh=3, att
                 log["mortar_" + role] = log.get("mortar_" + role, 0) + M["tubes"]
                 bias = (rng.gauss(0, M["sig"]), rng.gauss(0, M["sig"]))
                 for _ in range(M["tubes"]):
-                    bx = aim[0] + bias[0] + rng.gauss(0, MORTAR_SIG_MIN)
-                    by = aim[1] + bias[1] + rng.gauss(0, MORTAR_SIG_MIN)
+                    bx = aim[0] + bias[0] + rng.gauss(0, M.get("sigmin", MORTAR_SIG_MIN))
+                    by = aim[1] + bias[1] + rng.gauss(0, M.get("sigmin", MORTAR_SIG_MIN))
                     pool = [f for f in tgts if f.alive and getattr(f, "ride", None) is None]
 
                     def _st(f, df, st0, pool_=pool):
@@ -399,8 +452,10 @@ def run(rng, terrain="숲", att_side="E", skill_a=45, skill_d=45, att_veh=3, att
                     def _hit(f, fd, pool_=pool):
                         log["mfrag_" + role] = log.get("mfrag_" + role, 0) + 1
                         frag_wound(f, rng, t, pool_, fd, pen_serious=False)
+                    for f in pool:
+                        struct_hit(f, M["shell"], math.hypot(f.x - bx, f.y - by))
                     frag_burst(rng, bx, by, M["shell"], pool,
-                               lambda f, bx=bx, by=by: fort_h(f, bx, by, FORT_AIR) if (fort and not is_att(f)) else
+                               lambda f, bx=bx, by=by: fort_h(f, bx, by, FORT_AIR) if (lvl(f) and not is_att(f)) else
                                SIL_H[posture(f)] * (exposure(f) + (1 - exposure(f)) * (COVER_SPALL.get(terrain, {}).get(M["shell"], 0.0) if exposure(f) < 1 else 0.0)),
                                _hit, _st)
         seen_att = []
@@ -452,7 +507,7 @@ def run(rng, terrain="숲", att_side="E", skill_a=45, skill_d=45, att_veh=3, att
                 log["shots"] += 1
                 hit = abs(dx) <= .225 and abs(dy) <= h_full / 2 and tg.alive
                 covered = (not hit and abs(dx) <= .225 and abs(dy) <= SIL_H[posture(tg)] / 2
-                           and exposure(tg) < 1 and cover_ke > pen_at(ammo, d))
+                           and exposure(tg) < 1 and max(T["cover_ke"], FORT_KE[lvl(tg)]) > pen_at(ammo, d))
                 for f in foes:
                     if not f.alive or abs(f.y - tg.y) > 10 or (f is tg and hit):
                         continue
@@ -552,7 +607,9 @@ def run(rng, terrain="숲", att_side="E", skill_a=45, skill_d=45, att_veh=3, att
                 continue
             atm = [c for c in cand if any(a["who"] is c[1] and t - a.get("shot_t", -99) < 15 for a in (at_d if mine_att else at_a))]
             d, tg = min(atm or cand, key=lambda z: z[0])
-            if V["kind"] == "tank" and V["he_left"] > 0 and V["gun_mul"] < 9:
+            if V["kind"] == "tank" and V["gun_mul"] < 9 and lvl(tg) >= 3:
+                shell, n, iv = ("HEP" if V["he"] == "HEP" else "HEAT"), 1, V["reload"] * 1.2   # 진지·벙커: 관통탄두(HEAT/HEP)
+            elif V["kind"] == "tank" and V["he_left"] > 0 and V["gun_mul"] < 9:
                 shell, n, iv = V["he"], 1, V["reload"] * 1.2
                 V["he_left"] -= 1
             elif V["kind"] == "ifv":
@@ -579,8 +636,19 @@ def run(rng, terrain="숲", att_side="E", skill_a=45, skill_d=45, att_veh=3, att
                 def _hit(f, fd):
                     log["frag"] = log.get("frag", 0) + 1
                     frag_wound(f, rng, t, foes_m, fd, pen_serious=False)
+                if not mine_att:
+                    pass
+                elif lvl(tg) >= 3:
+                    dd = math.hypot(tg.x - bx, tg.y - by)
+                    struct_hit(tg, shell, dd)
+                    key = ("HEAT" if shell == "HEAT" else "HEP" if shell == "HEP" else None, lvl(tg))
+                    if dd < 1.0 and key in DIRECT_INSIDE and tg.alive and rng.random() < DIRECT_INSIDE[key]:
+                        log_s["inside"] = log_s.get("inside", 0) + 1
+                        frag_wound(tg, rng, t, foes_m, 30 if key[0] == "HEAT" else 20, pen_serious=(key[0] == "HEAT"))
+                    if dd < 1.0:
+                        tg.add_stress(20, t)
                 frag_burst(rng, bx, by, shell, [f for f in foes_m if f.alive and getattr(f, "ride", None) is None],
-                           lambda f, bx=bx, by=by: fort_h(f, bx, by, FORT_GROUND) if (fort and not is_att(f)) else
+                           lambda f, bx=bx, by=by: fort_h(f, bx, by, FORT_GROUND) if (lvl(f) and not is_att(f)) else
                            SIL_H[posture(f)] * (exposure(f) + (1 - exposure(f)) * sp), _hit, _st)
 
         # ---- 보병 대전차 ----
@@ -704,6 +772,7 @@ def summary(label, N, **kw):
     la = ld = 0.0
     ats = ath = atgm = 0
     na = nd = 0
+    col = ins = 0
     for _ in range(N):
         r, t, att, dfn, va, vd, log = run(rng, **kw)
         res[r] = res.get(r, 0) + 1
@@ -713,12 +782,30 @@ def summary(label, N, **kw):
         na, nd = len(va), len(vd)
         tt += t
         ats += log.get("at_shots", 0); ath += log.get("at_hits", 0); atgm += log.get("atgm", 0)
+        col += log.get("collapse", 0); ins += log.get("inside", 0)
     succ = res.get("공격 성공", 0) / N * 100
     print(f"| {label} | {succ:.0f}% | {ca/N*100:.0f}% | {cd/N*100:.0f}% | {la/N:.2f} / {na} | {ld/N:.2f} / {nd} | "
-          f"{ats/N:.1f} ({ath/max(1,ats)*100:.0f}%) | {atgm/N:.1f} | {tt/N:.0f}s |")
+          f"{ats/N:.1f} ({ath/max(1,ats)*100:.0f}%) | {atgm/N:.1f} | {tt/N:.0f}s |" + (f" {col/N:.1f} | {ins/N:.1f} |" if kw.get("fort") else ""))
 
 
 TANK_NAME = {"E": "T-80B", "W": "M1A1"}
+
+if __name__ == "__main__" and "fortfire" in sys.argv:          # 진지 파괴 수단 시험(2026-12-13)
+    N = int(sys.argv[1]) if sys.argv[1].isdigit() else 100
+    terrs = [a for a in sys.argv if a in ("개활지", "숲", "시가지")] or ["개활지", "숲", "시가지"]
+    print("| 조건 | 공격 성공 | 공격 측 보병 전투 불능 | 방어 측 보병 전투 불능 | 공격 차량 손실 | 방어 차량 손실 | 보병 대전차 발사 (명중) | 차량 ATGM 발사 | 평균 시간 | 진지 붕괴 | 직사 관통 부상 |")
+    print("|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|")
+    FN = {3: "엄개호", 4: "벙커"}
+    for terr in terrs:
+        for side, lab, tanks in (("E", "소련 → 미군", ("T-72A",)), ("W", "미군 → 소련", ("IPM1", "M1A1"))):
+            for tn in tanks:
+                TANK_NAME[side] = tn
+                for fl in (3, 4):
+                    sups = (("none", "지원 없음"), ("arty", "152mm 고폭"), ("arty_cp", "152mm 콘크리트 관통"), ("arty_heavy", "203mm 중포병")) if side == "E" else \
+                           (("none", "지원 없음"), ("arty", "155mm 고폭"), ("arty_heavy", "203mm 중포병"))
+                    for sp, sl in sups:
+                        summary(f"{terr} · {lab}({tn} ×3) · 방어 {fl} {FN[fl]} · {sl}", N, terrain=terr, att_side=side, att_tank=3, fort=fl, support=sp)
+    sys.exit()
 
 if __name__ == "__main__" and "fort" in sys.argv:              # 진지 단계 시험(2026-12-13)
     TANK_NAME.update(E="T-72A", W="IPM1")                       # FOB 1단계 전차 기준
