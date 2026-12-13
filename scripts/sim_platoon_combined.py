@@ -187,10 +187,15 @@ def run(rng, terrain="숲", att_side="E", skill_a=45, skill_d=45, att_veh=3, att
         def_veh = 4
     att, at_a, veh_a = make_side(att_side, "att", START[terrain], skill_a, att_veh, att_tank, att_extra, rng)
     dfn, at_d, veh_d = make_side(def_side, "def", 0.0, skill_d, def_veh, 0, def_extra, rng)
+    # 혼합 진지: 기관총 자리만 벙커(미군 M249 4 / 18명, 소련 PKM·RPK 6 / 24명 ≈ 22~25%), 나머지는 엄개호(mix) 또는 개인호(mix2)
     for s_ in dfn:
-        s_.buff = getattr(s_, "buff", 1.0) * FORT_STRESS[fort]
-        s_.pos_lvl = fort
-        s_.pos_hp = POS_HP.get(fort, 0)
+        if fort in ("mix", "mix2"):
+            L = 4 if s_.weapon in ("PKM", "M249", "RPK-74", "M60") else (3 if fort == "mix" else 2)
+        else:
+            L = fort
+        s_.buff = getattr(s_, "buff", 1.0) * FORT_STRESS[L]
+        s_.pos_lvl = L
+        s_.pos_hp = POS_HP.get(L, 0)
     for s_ in att:
         s_.pos_lvl = 0
     log_s = {}                                           # 진지 붕괴·직사 관통 기록 → 끝에 log로 합침
@@ -795,12 +800,13 @@ if __name__ == "__main__" and "fortfire" in sys.argv:          # 진지 파괴 �
     terrs = [a for a in sys.argv if a in ("개활지", "숲", "시가지")] or ["개활지", "숲", "시가지"]
     print("| 조건 | 공격 성공 | 공격 측 보병 전투 불능 | 방어 측 보병 전투 불능 | 공격 차량 손실 | 방어 차량 손실 | 보병 대전차 발사 (명중) | 차량 ATGM 발사 | 평균 시간 | 진지 붕괴 | 직사 관통 부상 |")
     print("|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|")
-    FN = {3: "엄개호", 4: "벙커"}
+    FN = {3: "엄개호", 4: "벙커", "mix": "혼합(기관총 벙커 + 엄개)", "mix2": "혼합(기관총 벙커 + 개인호)"}
+    FORT_LEVELS = ("mix", "mix2") if "mix" in sys.argv else (3, 4)
     for terr in terrs:
         for side, lab, tanks in (("E", "소련 → 미군", ("T-72A",)), ("W", "미군 → 소련", ("IPM1", "M1A1"))):
             for tn in tanks:
                 TANK_NAME[side] = tn
-                for fl in (3, 4):
+                for fl in FORT_LEVELS:
                     sups = (("none", "지원 없음"), ("arty", "152mm 고폭"), ("arty_cp", "152mm 콘크리트 관통"), ("arty_heavy", "203mm 중포병")) if side == "E" else \
                            (("none", "지원 없음"), ("arty", "155mm 고폭"), ("arty_heavy", "203mm 중포병"))
                     for sp, sl in sups:
