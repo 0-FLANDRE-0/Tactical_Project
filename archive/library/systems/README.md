@@ -54,6 +54,7 @@
 - [기지·보급망 구조](logistics/BASES_SUPPLY_NETWORK.md) — 2026-12-12 사용자 확정: MOB → FOB → FARP/COP → BP·방어진지, CP, 구조물 건설 = 보급라인 형성·할당 차량 자동 보급
   - [섹터 점령](logistics/SECTOR_CONTROL.md) — CP 지휘 반경 기반 점령률, 소형 목표 보너스, 검증 결과
   - [탄약 도입 단계(IOC/FOC) 가격·가용량](logistics/AMMO_AVAILABILITY_1989.md) — 구형·표준·보급 중·초도·희귀 5단계(배율 0.7~2.5 확정)
+  - [장비·부대 가용 수량표](logistics/UNIT_AVAILABILITY_1989.md) — 보병·대전차·정찰·포병·헬기·CAS·방공·공병 판당 수량(제안)
   - [연료](logistics/FUEL_1989.md) — 게임 연료통(전차 40~60분, 헬기 25~35분), 재급유 물자, 판 안 재급유 필요
   - [자원·인력·증원·보급 수입](logistics/ECONOMY_MANPOWER.md) — 물자·탄약·인력, 진영 비대칭, 소대 비용 v2, 트럭 할당 수입, 긴급 징집·종료 판정
 - [탄약 무게·보급 단위 1989](logistics/AMMO_WEIGHTS_1989.md) — 보급 단위 1 = 10kg(사용자 확정), 탄종별 포장 포함 무게 초안
