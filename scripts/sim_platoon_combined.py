@@ -178,7 +178,7 @@ def resolve(V, rnd, phi, dx, alpha, rng, log):
 
 # ---------------- 한 판 ----------------
 def run(rng, terrain="숲", att_side="E", skill_a=45, skill_d=45, att_veh=3, att_tank=0, def_veh=3, def_extra=(),
-        att_extra=(), elev=False, flank=False, pre_smoke=False, support="none"):
+        att_extra=(), elev=False, flank=False, pre_smoke=False, support="none", fort=0):
     T = TERRAIN[terrain]
     def_side = "W" if att_side == "E" else "E"
     if att_side == "W" and att_veh == 3:
@@ -187,6 +187,9 @@ def run(rng, terrain="숲", att_side="E", skill_a=45, skill_d=45, att_veh=3, att
         def_veh = 4
     att, at_a, veh_a = make_side(att_side, "att", START[terrain], skill_a, att_veh, att_tank, att_extra, rng)
     dfn, at_d, veh_d = make_side(def_side, "def", 0.0, skill_d, def_veh, 0, def_extra, rng)
+    for s_ in dfn:
+        s_.buff = getattr(s_, "buff", 1.0) * FORT_STRESS[fort]
+    cover_ke = max(T["cover_ke"], FORT_KE[fort])
     if elev and terrain in SHOOTER_ELEV:
         for a in at_d:
             a["elev"] = rng.choice(SHOOTER_ELEV[terrain])
@@ -264,10 +267,10 @@ def run(rng, terrain="숲", att_side="E", skill_a=45, skill_d=45, att_veh=3, att
         return ("stand" if s.moving else "prone") if is_att(s) else "prone"
 
     def exposure(s):
-        return (1.0 if s.moving else T["exp_att_halt"]) if is_att(s) else T["exp_def"]
+        return (1.0 if s.moving else T["exp_att_halt"]) if is_att(s) else T["exp_def"] * FORT_SA[fort]
 
     def conceal(s):
-        return (T["conc_att"] if is_att(s) else T["conc_def"]) * getattr(s, "hide", 1.0)
+        return (T["conc_att"] if is_att(s) else T["conc_def"] * FORT_DET[fort]) * getattr(s, "hide", 1.0)
 
     def ident_man(tg, base, extra=1.0, frm=None, thermal=False):
         size = math.sqrt(0.45 * SIL_H[posture(tg)] * exposure(tg) / 8.3)
@@ -290,6 +293,12 @@ def run(rng, terrain="숲", att_side="E", skill_a=45, skill_d=45, att_veh=3, att
         if frm is not None and smokes:
             r *= smoke_mul(frm[0], frm[1], V["x"], V["y"], thermal)
         return r
+
+    def fort_h(f, bx, by, table):
+        """진지 안 방어 병사의 파편 노출 높이. 호 안 직격(FORT_DIRECT_R 안)은 3단계 미만이면 방호 없음."""
+        if math.hypot(f.x - bx, f.y - by) < FORT_DIRECT_R and fort < 3:
+            return SIL_H["prone"]
+        return SIL_H["prone"] * table[fort]
 
     def vis_ok(ax, ay, bx, by):
         return abs(ay - by) <= LOS_CAP[terrain] + 1e-6 or terrain == "개활지"     # 숲·건물 깊이(앞뒤 간격)로 시야 제한
@@ -391,7 +400,8 @@ def run(rng, terrain="숲", att_side="E", skill_a=45, skill_d=45, att_veh=3, att
                         log["mfrag_" + role] = log.get("mfrag_" + role, 0) + 1
                         frag_wound(f, rng, t, pool_, fd, pen_serious=False)
                     frag_burst(rng, bx, by, M["shell"], pool,
-                               lambda f: SIL_H[posture(f)] * (exposure(f) + (1 - exposure(f)) * (COVER_SPALL.get(terrain, {}).get(M["shell"], 0.0) if exposure(f) < 1 else 0.0)),
+                               lambda f, bx=bx, by=by: fort_h(f, bx, by, FORT_AIR) if (fort and not is_att(f)) else
+                               SIL_H[posture(f)] * (exposure(f) + (1 - exposure(f)) * (COVER_SPALL.get(terrain, {}).get(M["shell"], 0.0) if exposure(f) < 1 else 0.0)),
                                _hit, _st)
         seen_att = []
 
@@ -442,7 +452,7 @@ def run(rng, terrain="숲", att_side="E", skill_a=45, skill_d=45, att_veh=3, att
                 log["shots"] += 1
                 hit = abs(dx) <= .225 and abs(dy) <= h_full / 2 and tg.alive
                 covered = (not hit and abs(dx) <= .225 and abs(dy) <= SIL_H[posture(tg)] / 2
-                           and exposure(tg) < 1 and T["cover_ke"] > pen_at(ammo, d))
+                           and exposure(tg) < 1 and cover_ke > pen_at(ammo, d))
                 for f in foes:
                     if not f.alive or abs(f.y - tg.y) > 10 or (f is tg and hit):
                         continue
@@ -570,7 +580,8 @@ def run(rng, terrain="숲", att_side="E", skill_a=45, skill_d=45, att_veh=3, att
                     log["frag"] = log.get("frag", 0) + 1
                     frag_wound(f, rng, t, foes_m, fd, pen_serious=False)
                 frag_burst(rng, bx, by, shell, [f for f in foes_m if f.alive and getattr(f, "ride", None) is None],
-                           lambda f: SIL_H[posture(f)] * (exposure(f) + (1 - exposure(f)) * sp), _hit, _st)
+                           lambda f, bx=bx, by=by: fort_h(f, bx, by, FORT_GROUND) if (fort and not is_att(f)) else
+                           SIL_H[posture(f)] * (exposure(f) + (1 - exposure(f)) * sp), _hit, _st)
 
         # ---- 보병 대전차 ----
         for ats, my_side, foes_v in ((at_a, att_side, veh_d), (at_d, def_side, veh_a)):
@@ -688,6 +699,7 @@ def run(rng, terrain="숲", att_side="E", skill_a=45, skill_d=45, att_veh=3, att
 
 def summary(label, N, **kw):
     rng = random.Random(21)
+    random.seed(21)                                           # new_veh 등 전역 random도 고정(2026-12-13 재현성)
     res, ca, cd, tt = {}, 0.0, 0.0, 0.0
     la = ld = 0.0
     ats = ath = atgm = 0
@@ -707,6 +719,21 @@ def summary(label, N, **kw):
 
 
 TANK_NAME = {"E": "T-80B", "W": "M1A1"}
+
+if __name__ == "__main__" and "fort" in sys.argv:              # 진지 단계 시험(2026-12-13)
+    TANK_NAME.update(E="T-72A", W="IPM1")                       # FOB 1단계 전차 기준
+    N = int(sys.argv[1]) if sys.argv[1].isdigit() else 100
+    terrs = [a for a in sys.argv if a in ("개활지", "숲", "시가지")] or ["개활지", "숲", "시가지"]
+    print("| 조건 | 공격 성공 | 공격 측 보병 전투 불능 | 방어 측 보병 전투 불능 | 공격 차량 손실 | 방어 차량 손실 | 보병 대전차 발사 (명중) | 차량 ATGM 발사 | 평균 시간 |")
+    print("|---|---:|---:|---:|---:|---:|---:|---:|---:|")
+    FN = {0: "무방비", 1: "급조호", 2: "개인호", 3: "엄개호", 4: "벙커"}
+    for terr in terrs:
+        for side, lab in (("E", "소련 → 미군"), ("W", "미군 → 소련")):
+            for tk in (3, 0):
+                for fl in ((0, 1, 2, 3, 4) if tk else (0, 2, 3)):
+                    summary(f"{terr} · {lab} {'+ 전차 3' if tk else '(전차 없음)'} · 방어 {fl} {FN[fl]}", N,
+                            terrain=terr, att_side=side, att_tank=tk, fort=fl)
+    sys.exit()
 
 if __name__ == "__main__":
     if "tier1" in sys.argv:                                   # FOB 1단계 전차(T-72A(1983) / IPM1)
