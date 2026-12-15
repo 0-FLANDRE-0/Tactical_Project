@@ -61,6 +61,7 @@
 - [AIM-9L Sidewinder](missiles/AIM_9L_SIDEWINDER.md) — A-10A 자체 방어용 무장 정본.
 
 - [AGM-65B/D Maverick](missiles/AGM_65B_D_MAVERICK.md) · [AGM-65G Maverick](missiles/AGM_65G_MAVERICK.md) — A-10A 미사일별 게임 설계 정본.
+- [**서방 ARM 1989 — AGM-88 함·AGM-45 슈라이크 + ARM 공통 규칙 (초안)**](missiles/ARM_WEST_1989.md) — 함 18km(PB 25km)·950m/s·꺼진 뒤 오차 초당 12m, 슈라이크 8km·500m/s·대역 하나 선택·오차 초당 40m. 수치 제안, 코드 미구현
 
 ## 1989 적재·전투 규칙
 
