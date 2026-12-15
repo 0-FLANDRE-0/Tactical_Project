@@ -137,6 +137,10 @@ def roll_zone(V, phi, alpha, rng):
     return "포탑 측면", 90 - ph, V["arm"]["ts"]
 
 
+VDMG = {"veh": next((float(a.split("=")[1]) for a in sys.argv if a.startswith("vdmg=")), 1.0),   # TTK 시험(2026-12-15): 차량·전차포·기관포·차량 ATGM
+        "inf": next((float(a.split("=")[1]) for a in sys.argv if a.startswith("infdmg=")), None)}   # 보병 대전차(없으면 veh와 같음)
+
+
 def resolve(V, rnd, phi, dx, alpha, rng, log):
     """rnd = dict(kind 'KE'|'AC'|'HEAT'|'ATGM', pen(0°), hp). 관통하면 HP·내부 피해."""
     zone, th, (ke, ce) = roll_zone(V, phi, alpha, rng)
@@ -154,6 +158,7 @@ def resolve(V, rnd, phi, dx, alpha, rng, log):
         dmg = rnd["hp"] * interp(AP_CURVE[rnd["kind"]], r)
     else:
         dmg = rnd["hp"] * (LIGHT_HEAT_MUL if V["kind"] == "ifv" else 1.0)
+    dmg *= VDMG["inf"] if (rnd.get("src") == "inf" and VDMG["inf"] is not None) else VDMG["veh"]
     V["hp"] -= dmg
     if V["kind"] == "tank":
         side = "우측" if dx < 0 else "좌측"
@@ -715,7 +720,7 @@ def run(rng, terrain="숲", att_side="E", skill_a=45, skill_d=45, att_veh=3, att
                     p = p_rect(fw, fh, math.hypot(sig, lead))
                 if rng.random() < p:
                     log["at_hits"] = log.get("at_hits", 0) + 1
-                    resolve(U, dict(kind="ATGM" if a.get("guided") else "HEAT", pen=a["pen"], hp=a["hp"]), phi, dx, alpha, rng, log)
+                    resolve(U, dict(kind="ATGM" if a.get("guided") else "HEAT", pen=a["pen"], hp=a["hp"], src="inf"), phi, dx, alpha, rng, log)
                     if not U["alive"]:
                         for m in (dfn if U["role"] == "def" else att):
                             if m.alive:
