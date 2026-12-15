@@ -149,6 +149,11 @@ def dist(a, b):
 
 # ---- 스트레스 (MODULE_CREW_AMMO_INCIDENTS §8.5·8.5-B·8.6·8.7, 차량 하나에 승무원 평균 하나로 단순화) ----
 STRESS_ON = False
+# 2026-12-15 시험 인자(기본값이면 이전과 같음): 차량 피해 배율, 직사 스트레스 배율, 목격 배율, 확장 사건(+2 피격·유폭 목격·공황 발작)
+VDMG = 1.0
+STRESS_K = 1.0
+WIT_K = 1.0
+EXT = False
 
 
 def stage(u):
@@ -167,9 +172,17 @@ def prec(u):
 def add_stress(u, amt, t, cap=100.0):
     if not STRESS_ON or not u.alive:
         return
+    if EXT and u.stress >= 80 and amt >= 8:
+        u.panic_until = t + 10          # 공황 발작(§8.5): 큰 사건마다 10초
+        u.panics = getattr(u, "panics", 0) + 1
     if u.stress < cap:
         u.stress = min(cap, u.stress + amt)
+    u.max_st = max(getattr(u, "max_st", 0.0), u.stress)
     u.st_last = t
+
+
+def dstress(u, amt, t):
+    add_stress(u, amt * STRESS_K, t)
 
 
 def recover(u):
@@ -203,6 +216,8 @@ def add_shake(u, t, k):
 
 def held(u, t):
     """흔들림 σ 배율이 1.2 아래로 내려올 때까지 최대 4초 사격 보류(§8-A.4.1)."""
+    if EXT and t < getattr(u, "panic_until", -1):
+        return True
     if shake(u, t) > 1.2:
         if u.hold_since is None:
             u.hold_since = t
@@ -423,6 +438,8 @@ def sigma_gun(sh, tg, sm_lrf_lost, v):
 
 
 def hit_tank(rng, sh, tg, rnd_kind, P, base, cal, sig, cls, log, wpn, glacis_k=1.0):
+    if EXT:
+        dstress(tg, 2, log.get("t", 0))      # 근처 착탄·비관통 피격 +2
     Z = S.zones(tg.name, sig, "half" if tg.cover == "half" else 0, KEY, P if rnd_kind == "KE" else 400)
     u, acc, z = rng.random(), 0.0, None
     for zz in Z:
@@ -444,7 +461,7 @@ def hit_tank(rng, sh, tg, rnd_kind, P, base, cal, sig, cls, log, wpn, glacis_k=1
         r = (P - R) / P
         pk = D.CURVE_PEAK[cal]
         rc = pk + (r - pk) * D.CURVE_STRETCH if r > pk else r
-        tg.hp -= base * max(.65, S.interp(rc, *S.CURVES[cal]))
+        tg.hp -= VDMG * base * max(.65, S.interp(rc, *S.CURVES[cal]))
     else:
         ce, key = A.ce_of(tg.name, zname)
         if key == "경사판" and rng.random() < A.GLACIS_HEAT.get(tg.name, 0) * glacis_k:
@@ -454,20 +471,22 @@ def hit_tank(rng, sh, tg, rnd_kind, P, base, cal, sig, cls, log, wpn, glacis_k=1
         if P <= ce:
             return
         r = (P - ce) / P
-        tg.hp -= base * A.heat_mult(r)
+        tg.hp -= VDMG * base * A.heat_mult(r)
     log["pen"][wpn] = log["pen"].get(wpn, 0) + 1
-    add_stress(tg, 10, log.get("t", 0))
+    dstress(tg, 10, log.get("t", 0))
     face = "포탑 전면" if name == "포탑" else "차체 전면"
     ov = I.band_ammo(tg.t["fam"], name) if face == "차체 전면" else None
     _, _, _, am = I.internal_roll(rng, tg.t["fam"], face, cls, r, ov, tg.inj, None, tg.mods)
     if am == "치명" or tg.hp <= 0:
-        kill(tg, log, wpn)
+        kill(tg, log, wpn, boom=am == "치명")
 
 
 IFV_CLS = {"KE": (.8, .5), "HEAT": (.5, .8), "ATGM": (.6, .9), "AC": (.2, .15)}
 
 
 def hit_ifv(rng, sh, tg, rnd_kind, P, base, sig, log, wpn):
+    if EXT:
+        dstress(tg, 2, log.get("t", 0))
     H = 2.5 * (.5 if tg.cover == "half" else 1.0)
     x, y = rng.gauss(0, sig), rng.gauss(0, sig)
     if abs(x) > 1.6 or abs(y) > H / 2:
@@ -478,9 +497,9 @@ def hit_ifv(rng, sh, tg, rnd_kind, P, base, sig, log, wpn):
     if P <= R:
         return
     log["pen"][wpn] = log["pen"].get(wpn, 0) + 1
-    add_stress(tg, 10, log.get("t", 0))
+    dstress(tg, 10, log.get("t", 0))
     mult = {"KE": .98, "HEAT": 1.3, "ATGM": 1.3, "AC": 1.0}[rnd_kind]
-    tg.hp -= base * mult
+    tg.hp -= VDMG * base * mult
     frag, ign = IFV_CLS[rnd_kind]
     ln = .5 if tg.t.get("liner") else 1.0
     if turret:
@@ -488,7 +507,7 @@ def hit_ifv(rng, sh, tg, rnd_kind, P, base, sig, log, wpn):
             if rng.random() < .38 * frag * ln:
                 tg.inj[m] = tg.inj.get(m, 0) + rng.uniform(10, 75) * (.7 + .4 * frag)
         if rng.random() < .20 * ign and rng.random() < .35:
-            return kill(tg, log, wpn)
+            return kill(tg, log, wpn, boom=True)
         if rng.random() < .20 * frag:
             tg.mods["주포/약실"] = tg.mods.get("주포/약실", 0) + rng.uniform(15, 60)
     else:
@@ -500,12 +519,17 @@ def hit_ifv(rng, sh, tg, rnd_kind, P, base, sig, log, wpn):
         kill(tg, log, wpn)
 
 
-def kill(tg, log, wpn):
+def kill(tg, log, wpn, boom=False):
     if not tg.dead:
         own = SIDES.get(tg.side, ([], []))[0]
         for f in own:
             if f is not tg and f.alive:
-                add_stress(f, 6 if dist(f, tg) <= 300 else 3, log.get("t", 0))
+                near = dist(f, tg) <= 300
+                amt = (9 if (EXT and boom) else 6) if near else 3      # §8.5 목격: 300m 안 +6(유폭 +9), 먼 거리 +3
+                if WIT_K != 1.0 or STRESS_K != 1.0:
+                    dstress(f, amt * WIT_K, log.get("t", 0))
+                else:
+                    add_stress(f, amt, log.get("t", 0))
         tg.dead = True
         log["kill"][wpn] = log["kill"].get(wpn, 0) + 1
 
