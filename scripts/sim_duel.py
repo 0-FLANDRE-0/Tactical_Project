@@ -62,6 +62,7 @@ STAB_M = {"없음": 3.5, "2축": 2.3, "독립": 1.6}
 MOVE_SKILL = [1.30, 1.20, 1.10, 1.0, .92, .85, .75, .70]
 USE_FCS = True
 DMG_MUL = next((float(a.split('=')[1]) for a in __import__('sys').argv if a.startswith('dmg=')), 1.0)  # TTK 시험(2026-12-15): 관통·근접 피해 배율
+CRIT_EXTRA = next((float(a.split('=')[1]) for a in __import__('sys').argv if a.startswith('crit=')), 0.0)  # TTK 시험: 관통 1발당 추가 격파(치명) 확률
 MBT_OVERPEN_FLOOR = 0.65  # 2026-12-10 확정: 전차 표적 과관통 HP 배율 하한 (APFSDS_DAMAGE_CURVES.md)
 # 2026-12-10 사용자: 날탄 = A안(무력화 효과 강화) + 3안(과관통 감쇄 시작 늦추기) 시험
 CURVE_STRETCH = .6   # 3안: 곡선 정점 뒤 r' = 정점 + (r − 정점) × 0.6 (1.0이면 기존)
@@ -365,6 +366,9 @@ def fire(sh, tg, t, rng, log):
                 tg.add_stress({"경미": 1, "중간": 3, "심각": 5, "기능상실": 8}[a], t=t)
         if am == "치명":
             tg.dead = "치명"
+            return
+        if CRIT_EXTRA and rng.random() < CRIT_EXTRA:
+            tg.dead = "치명"                                   # (나) 관통 충격·화재·승무원 다수 부상으로 전투 불능
             return
         if A_MODE and not tg.dead:
             if I.inj_state(tg.inj.get("포수", 0)) == "중상" and not getattr(tg, "cmdr_gun", False) \
