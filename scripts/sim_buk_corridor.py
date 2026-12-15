@@ -16,7 +16,7 @@ import sys
 
 DT = 0.1
 N = int(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1].isdigit() else 1000
-BURN = next((float(a.split("=")[1]) for a in sys.argv if a.startswith("burn=")), 3000.0)
+BURN = next((float(a.split("=")[1]) for a in sys.argv if a.startswith("burn=")), 12000.0)  # 중방공 확정값
 
 ECCM = 0.55
 GUIDE, DIRECT, FUZE, FUZE_LOW = 0.85, 0.30, 0.90, 0.80
