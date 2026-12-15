@@ -62,6 +62,7 @@ STAB_M = {"없음": 3.5, "2축": 2.3, "독립": 1.6}
 MOVE_SKILL = [1.30, 1.20, 1.10, 1.0, .92, .85, .75, .70]
 USE_FCS = True
 DMG_MUL = next((float(a.split('=')[1]) for a in __import__('sys').argv if a.startswith('dmg=')), 1.0)  # TTK 시험(2026-12-15): 관통·근접 피해 배율
+PEN_ONLY = 'penonly' in __import__('sys').argv  # 배율을 관통 피해에만(비관통 근접 피해는 그대로)
 CRIT_EXTRA = next((float(a.split('=')[1]) for a in __import__('sys').argv if a.startswith('crit=')), 0.0)  # TTK 시험: 관통 1발당 추가 격파(치명) 확률
 MBT_OVERPEN_FLOOR = 0.65  # 2026-12-10 확정: 전차 표적 과관통 HP 배율 하한 (APFSDS_DAMAGE_CURVES.md)
 # 2026-12-10 사용자: 날탄 = A안(무력화 효과 강화) + 3안(과관통 감쇄 시작 늦추기) 시험
@@ -327,7 +328,7 @@ def fire(sh, tg, t, rng, log):
             tg.add_stress(6, t=t)
             tg.add_shake(t, .5)
             if rng.random() < S.NONPEN["p"]:
-                tg.hp -= DMG_MUL * base * S.NONPEN["A"] * S.inv_sq(d, S.NONPEN["D"], S.NONPEN["k"])
+                tg.hp -= (1.0 if PEN_ONLY else DMG_MUL) * base * S.NONPEN["A"] * S.inv_sq(d, S.NONPEN["D"], S.NONPEN["k"])
             log["near"] += 1
         else:
             tg.add_stress(4 * STRIKE_K, t=t)
