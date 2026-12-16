@@ -9,7 +9,7 @@
 | 1989 전차 32종 KE(CE)·차량 HP·상부 7구역 | [1989 전차 인덱스 및 국가별 스펙](vehicles/tanks/1989/README.md) | 미국 5·서독 6·소련 14·NVA 7. 차량별 수치·특정 장갑 장착 상태 우선 |
 | M1A2 1992/1998 | [후속 전차](vehicles/tanks/post-1989/M1A2_1992_1998.md) | 1989 본편에 자동 편입 금지 |
 | Leopard 2A8 | [현대 전차](vehicles/tanks/modern/LEOPARD_2A8.md) | 부위별 기본·모듈러 KE/CE·HP·Trophy 장착 제원은 차량 문서 우선 |
-| **M1A2C (SEP v3)** | [현대 전차](vehicles/tanks/modern/M1A2C.md) | 고정 7구역 장갑, TUSK I/II 선택별 장착·방호력은 차량 문서 우선; **ARAT 피복률 소모·탠덤 층별 효과**는 [ARAT 시스템](systems/armor/ARAT_TUSK_I_II.md) 우선 |
+| **M1A2C (SEP v3)** | [현대 전차](vehicles/tanks/modern/M1A2C.md) | **최대 HP 1,450**(2026-12-16 확정), 고정 7구역 장갑, TUSK I/II 선택별 장착·방호력은 차량 문서 우선; **ARAT 피복률 소모·탠덤 층별 효과**는 [ARAT 시스템](systems/armor/ARAT_TUSK_I_II.md) 우선 |
 | **T-14M (125mm 기본형)** | [현대 전차](vehicles/tanks/modern/T-14M.md) | **1,500 HP·기본장갑 7구역·증가장갑 4구역 추가 KE/CE·피복률·독립 HP(차체 전면 1,150/측면 700/후면 250/상부 550)·탄종별 HP 피해 감쇄율(42.5/48.5/85%)·잔존 38.5% 확정**. ERA는 증가장갑 위에 배치, **게임 판정 순서 증가장갑 → ERA**. **Malakhit 일반형 +275(+630)·측면 이중층 +260(+1210), ERA 피복률·탄종별 소모량 확정**, [T-14M 전용 피격 계층 규칙](systems/armor/T14M_MALAKHIT_ERA.md) 우선(ERA 비명중 AP 소모 0, 증가장갑 있는 기본장갑 피격 비AP ERA 소모 25%, 증가장갑 없는 기본장갑 피격 비AP 50%; **ERA 직접 피격 시 증가장갑 HP 손상 전달: ERA가 막으면 기본 충격 50%, 뚫리면 75%, 이후 탄종별 증가장갑 HP 피해 감쇄율 적용**). **Afghanit APS** [독립 시스템 정본](systems/aps/AFGHANIT_T14M.md) (포탑 전방 좌·우 60° / 각 5발 / 90ms / 차탄 대기 0.2초 / 50~1,700m/s / 물리탄 관통력 감쇄 상한 38%). **무인포탑 포탑 명중 시 차량 HP 피해 −50%**는 [T-14M 차량 정본](vehicles/tanks/modern/T-14M.md) 우선. 증가장갑 중간 HP 방호곡선·APS 성공률/상부 수직각·정밀 공간 판정 등 미정 |
 | **영국 120mm 강선포 탄약** | [탄약 정본](ammunition/cannon/UK_120.md) · [AP 피해곡선](systems/combat/APFSDS_DAMAGE_CURVES.md) · [HEP/HESH](systems/combat/HEP_HEFRAG_APERS.md) | 1989/후속 시대 분리, APDS 별도 곡선 및 APFSDS 공통 계승, L31A7 잠정 피해 규칙. 차량별 지급·코드 별도 |
 | 전차포·일반 탄약 KE/CE·기본 HP·탄속 | [탄약 카탈로그](ammunition/README.md) | 국가·구경·탄종별 개별 파일 소유 |
@@ -35,6 +35,7 @@
 | 1989 32×3 적재 프리셋 | [96개 정형 JSON](presets/1989/TANK_LOADOUTS_96.json) 및 [읽기용 표](presets/1989/README.md) | 원본 54개 공유 템플릿은 [보존본](presets/1989/SOURCE_TEMPLATES_54.md) |
 | 7구역/ERA·추가장갑·Anti-ERA·APS **계산 규칙** | [방호·APS](systems/README.md) | 각종 장갑 **작동 규칙**의 정본. 차량별 장갑 숫자는 해당 차량 항목 우선 |
 | **한국 105mm 탄약(K270·K274)** | [KOREA_105](ammunition/cannon/KOREA_105.md) | 사용자 확정: K270 2km 290/230/165(1989), K274 380/320/225(1991~1992 배치, 1989 본편 불가), KM456A1=M456A1, 미국 105mm 호환. 코드 미구현 |
+| **K1A2 (한국 전차 라인 현대형)** | [K1A2](vehicles/tanks/korea/K1A2.md) | 사용자 확정: 7구역·3띠 KE(CE), HP 1,350. 하부 도탄 42%는 K1 유지(†). 1989 본편 편입 없음. 주포·탄약 미정, 코드 미구현 |
 | **K1 (한국 전차 라인)** | [K1](vehicles/tanks/korea/K1.md) · [차체 전면 띠](systems/armor/HULL_FRONT_BANDS.md) | 사용자 확정: 7구역·3띠 KE(CE), 경사판 도탄 68%·하부 도탄 42%, HP 1,000. 유럽 본편 자동 편입 없음. 띠 높이비·주포·탄약 미정, 코드 미구현 |
 | **차량 대상 피해 배율 ×1.85** | [공통 규칙](systems/combat/VEHICLE_DAMAGE_MULTIPLIER.md) | 지상 차량 HP를 깎는 모든 피해(전차포·기관포·ATGM·보병 대전차·항공 무장·근접 비관통·간접 사격)에 마지막으로 ×1.85. 탄약 기본 HP·차량 HP 정본 숫자 불변. 보병 부상·구조물·장갑 블록 HP 제외, **공중 표적 적용 여부 미정**. 짝 규칙: [직사 교전 스트레스 ×1.45](systems/combat/MODULE_CREW_AMMO_INCIDENTS.md)(§8.5). 코드 미구현 |
 | **근접 비관통 피해(KE·HEAT)·동률 판정** | [근접 비관통 규칙](systems/combat/NEAR_NONPEN_DAMAGE.md) | 2026-12-09 사용자 확정 형태·범위, 시험값 k·A·발생 확률. 과거 mm 구간(0~5/5~10/10~15)을 대체. WIP15 전용 구현은 별도 |
