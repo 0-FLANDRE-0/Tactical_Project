@@ -34,6 +34,7 @@
 | TOW, MILAN, Hellfire, BMP·Mi-24·소련 125mm 포발사 미사일, 현대 Spike LR/LR II | [미사일 카탈로그](ammunition/README.md) | 미사일 자체 성능은 미사일 문서가 우선, 차량은 발사대 호환만 참조 |
 | 1989 32×3 적재 프리셋 | [96개 정형 JSON](presets/1989/TANK_LOADOUTS_96.json) 및 [읽기용 표](presets/1989/README.md) | 원본 54개 공유 템플릿은 [보존본](presets/1989/SOURCE_TEMPLATES_54.md) |
 | 7구역/ERA·추가장갑·Anti-ERA·APS **계산 규칙** | [방호·APS](systems/README.md) | 각종 장갑 **작동 규칙**의 정본. 차량별 장갑 숫자는 해당 차량 항목 우선 |
+| **K1 (한국 전차 라인)** | [K1](vehicles/tanks/korea/K1.md) · [차체 전면 띠](systems/armor/HULL_FRONT_BANDS.md) | 사용자 확정: 7구역·3띠 KE(CE), 경사판 도탄 68%·하부 도탄 42%, HP 1,000. 유럽 본편 자동 편입 없음. 띠 높이비·주포·탄약 미정, 코드 미구현 |
 | **차량 대상 피해 배율 ×1.85** | [공통 규칙](systems/combat/VEHICLE_DAMAGE_MULTIPLIER.md) | 지상 차량 HP를 깎는 모든 피해(전차포·기관포·ATGM·보병 대전차·항공 무장·근접 비관통·간접 사격)에 마지막으로 ×1.85. 탄약 기본 HP·차량 HP 정본 숫자 불변. 보병 부상·구조물·장갑 블록 HP 제외, **공중 표적 적용 여부 미정**. 짝 규칙: [직사 교전 스트레스 ×1.45](systems/combat/MODULE_CREW_AMMO_INCIDENTS.md)(§8.5). 코드 미구현 |
 | **근접 비관통 피해(KE·HEAT)·동률 판정** | [근접 비관통 규칙](systems/combat/NEAR_NONPEN_DAMAGE.md) | 2026-12-09 사용자 확정 형태·범위, 시험값 k·A·발생 확률. 과거 mm 구간(0~5/5~10/10~15)을 대체. WIP15 전용 구현은 별도 |
 | 관통·피해·과관통·신관·기관포·모듈·잔해 | [전투 시스템](systems/combat/README.md) | 해당 시스템 계산식과 사용자 확정/미정 상태의 정본 |
