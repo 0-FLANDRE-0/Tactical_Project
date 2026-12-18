@@ -491,7 +491,7 @@ def duel(a_name, a_grade, b_name, b_grade, rng, dist=2000, cover_a="open", cover
                 if not tk.dead:
                     tk.moving = True
             if tk.auto:
-                rl = 7.1 * AL_T[tk.mstate("자동장전기")]
+                rl = tk.d.get("auto_t", 7.1) * AL_T[tk.mstate("자동장전기")]  # 2026-12-18: 차량별 자동장전 시간(기본 7.1)
             else:
                 rl = 5.98 * curve(tk.v, LOAD_T) / tk.eff("탄약수", "speed")
             tk.ready_t = t + rl
