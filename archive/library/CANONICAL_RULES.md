@@ -34,7 +34,7 @@
 | TOW, MILAN, Hellfire, BMP·Mi-24·소련 125mm 포발사 미사일, 현대 Spike LR/LR II | [미사일 카탈로그](ammunition/README.md) | 미사일 자체 성능은 미사일 문서가 우선, 차량은 발사대 호환만 참조 |
 | 1989 32×3 적재 프리셋 | [96개 정형 JSON](presets/1989/TANK_LOADOUTS_96.json) 및 [읽기용 표](presets/1989/README.md) | 원본 54개 공유 템플릿은 [보존본](presets/1989/SOURCE_TEMPLATES_54.md) |
 | 7구역/ERA·추가장갑·Anti-ERA·APS **계산 규칙** | [방호·APS](systems/README.md) | 각종 장갑 **작동 규칙**의 정본. 차량별 장갑 숫자는 해당 차량 항목 우선 |
-| **한국 120mm 탄약(K276·K277·K279)** | [KOREA_120](ammunition/cannon/KOREA_120.md) | 사용자 확정: K279(K2 L/55) 2km 630/530/365·1,780m/s·Anti-ERA 없음, K276 2km 595/500/340·1,700m/s·410HP·**Anti-ERA 없음**, K277 = M830급(CE 480/415/240, 1,130m/s). 현대 시대, 1989 본편 불가, 코드 미구현 |
+| **한국 120mm 탄약(K276·K277·K279·K280)** | [KOREA_120](ammunition/cannon/KOREA_120.md) | 사용자 확정: K280 HEAT-MP CE 680·1,130m/s·다중/근접신관(수치 제안), K279(K2 L/55) 2km 630/530/365·1,780m/s·Anti-ERA 없음, K276 2km 595/500/340·1,700m/s·410HP·**Anti-ERA 없음**, K277 = M830급(CE 480/415/240, 1,130m/s). 현대 시대, 1989 본편 불가, 코드 미구현 |
 | **한국 105mm 탄약(K270·K274)** | [KOREA_105](ammunition/cannon/KOREA_105.md) | 사용자 확정: K270 2km 290/230/165(1989), K274 380/320/225(1991~1992 배치, 1989 본편 불가), KM456A1=M456A1, 미국 105mm 호환. 코드 미구현 |
 | **K2 (한국 전차 라인 현대형)** | [K2](vehicles/tanks/korea/K2.md) | 사용자 확정: 7구역·3띠 KE(CE), 경사판 도탄 70%·하부 40%, 포탑 측면 앞/바슬 구간, HP 1,400. 측면 반응장갑 +65(+500)·차체 45%/포탑 58%·ARAT식 소모·KE Anti-ERA는 K5 열 차용. 탄약 대기, 코드 미구현 |
 | **K1A2 (한국 전차 라인 현대형)** | [K1A2](vehicles/tanks/korea/K1A2.md) | 사용자 확정: 7구역·3띠 KE(CE), HP 1,350. 하부 도탄 42%는 K1 유지(†). 1989 본편 편입 없음. 주포·탄약 미정, 코드 미구현 |
