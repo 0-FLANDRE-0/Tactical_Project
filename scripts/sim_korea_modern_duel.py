@@ -12,7 +12,9 @@ sim_k1_duel.py(K1 설정, 피해 ×1.85)를 불러와 K1A2·K2·T-90M(2026)·M1A
 - K2: 사통 5, 열상 1세대(미정), 자동장전 5.75초(확정), 날탄 16발(바슬 전부 K279 가정). 내부 피해 계열 'K2'(†): 바슬 격리·차체 기초 격벽.
 - T-90M: 사통 4, 소련 열상, 자동장전 7.1초, 날탄 15발. Arena-M은 날탄에 무관(속도 상한)이라 생략. 정면 Relikt는 차체 상부 띠·포탑에만.
 - K2 측면 반응장갑: 측면 판정 도구가 차체 측면 전체에 한 피복률을 쓰므로 45% × 앞 58% ≈ 26%로 평균. 포탑 측면은 앞쪽 85만 쓴다(바슬 105 생략).
-- 야간·사통 세대·모듈 피해는 1989 도구 그대로(현대 열상 3세대 등 미반영).
+- 2026-12-18 사통·야간 정본 반영: 사통 6-1/6-2/6-3(GUN_LAYING_FCS, 값은 제안 초안), 열상 2세대(식별 3,000)·3세대(4,000) 채널(GROUND_OBSERVATION).
+  K1A2 6-2·열상2/전차장 열상2, K2 6-3·열상3/열상3, M1A2C 6-2·열상3/열상3, T-90M 6-1·열상2/전차장 미광증폭(1세대 값).
+  도구 한계: 전차장 '공유'는 야간맨눈으로 근사. 헌터킬러의 표적 인계 단축은 모델링하지 않았다(전차장 독립 탐지만 반영).
 실행: python3 scripts/sim_korea_modern_duel.py [N]
 """
 import os
@@ -27,6 +29,8 @@ import sim_internal_damage as I  # noqa: E402
 import sim_side_hits as SH  # noqa: E402
 
 S.ERA.update({"RL": (12, 240), "RL2": (12, 220), "K2E": (6, 65)})
+D.FCS_GEN.update({6.1: (.20, 1.04, 1.3, .7), 6.2: (.18, 1.03, 1.1, .6), 6.3: (.16, 1.02, .9, .5)})
+D.CH.update({"열상2": (3000, 5000, 6000), "열상3": (4000, 6700, 8000)})
 I.FATAL_G.setdefault("낮음~중간", .25)   # 낮음(.15)과 중간(.35) 사이 (K2 바슬 블로우아웃)
 S.TARGETS["K1A2"] = dict(sil=(0.40, 2.10, 3.60, .66, .94), hp=1350,
                          hull=[("하부", 0, .44, 220, None, 0, .42), ("상부", .44, .74, 420, None, 0, 0), ("경사판", .74, 1, 220, None, 0, .68)],
@@ -45,10 +49,10 @@ for r, v in {"K279": (630, 420, "120", 1780, "APFSDS-W"), "K276": (595, 410, "12
     S.ROUNDS[r] = v[:3]
     D.MUZZLE_V[r] = v[3]
     I.ROUND_CLASS[r] = v[4]
-D.TANKS["K1A2"] = dict(round="K276", fam="K1", auto=False, ap=16, night=("열상1", "야간맨눈"), fcs=5, stab="독립", trav=40)
-D.TANKS["K2"] = dict(round="K279", fam="K2", auto=True, auto_t=5.75, ap=16, night=("열상1", "야간맨눈"), fcs=5, stab="독립", trav=40)
-D.TANKS["T-90M"] = dict(round="3BM60", fam="소련 자동장전", auto=True, ap=15, night=("열상소련", "미광증폭"), fcs=4, stab="독립", trav=24)
-D.TANKS["M1A2C"] = dict(round="M829A4", fam="에이브럼스", auto=False, ap=20, night=("열상1", "야간맨눈"), fcs=5, stab="독립", trav=40)
+D.TANKS["K1A2"] = dict(round="K276", fam="K1", auto=False, ap=16, night=("열상2", "열상2"), fcs=6.2, stab="독립", trav=40)
+D.TANKS["K2"] = dict(round="K279", fam="K2", auto=True, auto_t=5.75, ap=16, night=("열상3", "열상3"), fcs=6.3, stab="독립", trav=40)
+D.TANKS["T-90M"] = dict(round="3BM60", fam="소련 자동장전", auto=True, ap=15, night=("열상2", "미광증폭"), fcs=6.1, stab="독립", trav=24)
+D.TANKS["M1A2C"] = dict(round="M829A4", fam="에이브럼스", auto=False, ap=20, night=("열상3", "열상3"), fcs=6.2, stab="독립", trav=40)
 SH.LENGTH.update({"K1A2": 7.48, "K2": 7.5, "T-90M": 6.86, "M1A2C": SH.LENGTH["M1A1 HA"]})
 SH.TUR_LEN.update({"K1A2": .62, "K2": .74, "T-90M": .68, "M1A2C": SH.TUR_LEN["M1A1 HA"]})
 SH.SIDE.update({"K1A2": (120, 285, None, 0, 0), "K2": (115, 85, "K2E", 26, 58), "T-90M": (75, 315, "RL2", 80, 78), "M1A2C": (90, 355, None, 0, 0)})
@@ -88,18 +92,21 @@ def run(label, a, b, anti=0.0, **kw):
 
 
 if __name__ == "__main__":
-    print(f"피해 배율 ×1.85, 2km, 전문 vs 전문, 각 {N}회. '헐다운' = 반차폐 + 엔진 정지(도구의 매복)\n")
+    print(f"피해 배율 ×1.85, 2km, 전문 vs 전문, 각 {N}회. '헐다운' = 반차폐 + 엔진 정지(도구의 매복). 사통·야간은 2026-12-18 정본\n")
     print("| 시나리오 (A vs B, 2km) | A 승 | B 승 | 무승부·보류 | A 선제 사격 | 결착 시간 | 발사 A / B | 사격 보류 | 공황 발작 | 결과 |")
     print("|---|---:|---:|---:|---:|---:|---:|---:|---:|---|")
-    run("K2 vs T-90M, 둘 다 정지·개활지", "K2", "T-90M")
-    run("K2 헐다운 vs T-90M 정지", "K2", "T-90M", ambush_a=True)
-    run("K2 헐다운 vs T-90M 진격(이동)", "K2", "T-90M", ambush_a=True, moving_b=True)
-    run("T-90M 헐다운 vs K2 진격(이동)", "T-90M", "K2", ambush_a=True, moving_b=True)
-    run("측면 90°: K2 헐다운 vs T-90M 측면 노출", "K2", "T-90M", ambush_a=True, flank_b=90, side_b=True)
-    run("K2 vs M1A2C, 둘 다 정지", "K2", "M1A2C")
-    run("K2 헐다운 vs M1A2C 진격", "K2", "M1A2C", ambush_a=True, moving_b=True)
-    run("K1A2 vs T-90M, 둘 다 정지", "K1A2", "T-90M")
-    run("K1A2 헐다운 vs T-90M 진격", "K1A2", "T-90M", ambush_a=True, moving_b=True)
-    run("K1A2 vs K2, 둘 다 정지", "K1A2", "K2")
-    run("참고: M1A2C vs T-90M, 둘 다 정지 (M829A4 Anti-ERA 62.5%)", "M1A2C", "T-90M", anti=.625)
-    run("참고: T-90M vs M1A2C, 둘 다 정지 (선제 반대)", "T-90M", "M1A2C", anti=.625)
+    for night in (False, True):
+        tag = "야간" if night else "주간"
+        run(f"{tag} K2 vs T-90M, 둘 다 정지", "K2", "T-90M", night=night)
+        run(f"{tag} T-90M vs K2, 둘 다 정지 (선제 반대)", "T-90M", "K2", night=night)
+        run(f"{tag} K2 헐다운 vs T-90M 진격", "K2", "T-90M", night=night, ambush_a=True, moving_b=True)
+        run(f"{tag} T-90M 헐다운 vs K2 진격", "T-90M", "K2", night=night, ambush_a=True, moving_b=True)
+        run(f"{tag} K2 vs M1A2C, 둘 다 정지", "K2", "M1A2C", night=night)
+        run(f"{tag} M1A2C vs K2, 둘 다 정지 (선제 반대)", "M1A2C", "K2", night=night)
+        run(f"{tag} K2 헐다운 vs M1A2C 진격", "K2", "M1A2C", night=night, ambush_a=True, moving_b=True)
+        run(f"{tag} K1A2 vs T-90M, 둘 다 정지", "K1A2", "T-90M", night=night)
+        run(f"{tag} K1A2 헐다운 vs T-90M 진격", "K1A2", "T-90M", night=night, ambush_a=True, moving_b=True)
+        run(f"{tag} K1A2 vs K2, 둘 다 정지", "K1A2", "K2", night=night)
+        run(f"{tag} K2 vs K1A2, 둘 다 정지 (선제 반대)", "K2", "K1A2", night=night)
+        run(f"{tag} 참고: M1A2C vs T-90M (M829A4 Anti-ERA 62.5%)", "M1A2C", "T-90M", night=night, anti=.625)
+        run(f"{tag} 참고: T-90M vs M1A2C (선제 반대)", "T-90M", "M1A2C", night=night, anti=.625)
