@@ -4,6 +4,8 @@
 
 | 보류일 | 항목 | 현재 상태·결정 대기 | 문서 |
 |---|---|---|---|
+| 2026-12-18 | **한국 전차 기본 프리셋** | K1A2(K276 : K277, 즉응 8·준즉응 3·예비 21), K2(K279 : K280, 바슬 16·차체 23) 탄종 비율. K1은 날탄 1 : 대전차고폭 2로 확정됨 | [K1A2](../vehicles/tanks/korea/K1A2.md) · [K2](../vehicles/tanks/korea/K2.md) |
+| 2026-12-18 | 한국 전차 남은 제원 | K1A2·K2 사통·조준경, 기동, 유기압 현수장치 효과, K1 대기갑·화력지원 프리셋 | [한국 라인](../vehicles/tanks/korea/) |
 | 2026-12-16 | **ARM 운반 기체** | 정본 중CAS(F-111·토네이도·F-15E)는 1989년 함·슈라이크 운용 기체가 아님. 제안: ARM 옵션 = F-4G 와일드 위즐 2기(F-16C 동반 가능). 사용자 결정 대기 | [서방 ARM](../ammunition/missiles/ARM_WEST_1989.md) §4 |
 | 2026-12-16 | **ARM vs 부크 시뮬** | 함(18km·발견 8km·끄기 딜레마)·슈라이크(8km 담력 싸움)·PB 제압을 `sim_buk_corridor.py`에 붙여 정량 확인 | [서방 ARM](../ammunition/missiles/ARM_WEST_1989.md) §5 · [부크 시험](../systems/air/BUK_COUNTERMEASURE_TEST_2026-12-15.md) |
 | 2026-12-16 | 소련 ARM | Kh-58·Kh-25MP·Kh-31P. 서방 확정 후 | [§6-A](../systems/air/RADAR_EW_RWR_JAMMER_CHAFF.md) |
